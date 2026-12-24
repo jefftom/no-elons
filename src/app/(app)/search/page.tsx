@@ -9,6 +9,7 @@ import { db } from "@/server/db";
 import { follows } from "@/server/db/schema";
 import { searchUsers } from "@/server/services/discovery";
 import { searchPosts } from "@/server/services/feeds";
+import { MAX_QUERY_CHARS } from "@/lib/feed-source";
 import { parseCursor } from "@/lib/ids";
 import { and, eq, inArray } from "drizzle-orm";
 import { redirect } from "next/navigation";
@@ -19,7 +20,7 @@ type Props = { searchParams: Promise<{ q?: string; type?: string; cursor?: strin
 
 export default async function SearchPage({ searchParams }: Props) {
   const sp = await searchParams;
-  const q = (sp.q ?? "").trim().slice(0, 200);
+  const q = (sp.q ?? "").trim().slice(0, MAX_QUERY_CHARS);
   const type = sp.type === "people" ? "people" : "posts";
   const cursor = parseCursor(sp.cursor);
   const viewer = await getViewerInfo();
@@ -53,6 +54,7 @@ export default async function SearchPage({ searchParams }: Props) {
       ) : (
         <Feed
           page={await searchPosts(q, viewer?.id ?? null, cursor)}
+          source={{ feed: "search", q }}
           viewer={viewer}
           basePath="/search"
           params={{ q }}

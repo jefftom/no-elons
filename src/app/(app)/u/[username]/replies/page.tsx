@@ -17,6 +17,7 @@ export default async function ProfileRepliesPage({ params, searchParams }: Props
   return (
     <Feed
       page={page}
+      source={{ feed: "replies", user: profile.username }}
       viewer={viewer}
       basePath={`/@${profile.username}/replies`}
       hasCursor={!!cursor}

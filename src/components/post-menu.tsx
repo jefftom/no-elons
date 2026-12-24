@@ -5,6 +5,8 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { Ban, Flag, Link2, MoreHorizontal, Pencil, Pin, PinOff, Shield, Trash2, VolumeX } from "lucide-react";
 import { deletePostAction, pinPostAction } from "@/app/actions/posts";
 import { blockAction, muteAction } from "@/app/actions/social";
+import type { FeedEntry } from "@/lib/feed-merge";
+import { useFeed } from "./infinite";
 
 type Props = {
   postId: string;
@@ -21,6 +23,7 @@ export function PostMenu(props: Props) {
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
   const ref = useRef<HTMLDivElement>(null);
+  const feed = useFeed();
 
   useEffect(() => {
     if (!open) return;
@@ -36,12 +39,17 @@ export function PostMenu(props: Props) {
     };
   }, [open]);
 
-  function run(confirmText: string | null, action: () => Promise<{ ok: boolean; error?: string }>) {
+  // The server re-renders page one after an action; `gone` clears the rows from pages loaded by scrolling.
+  const thisPost = (e: FeedEntry) => e.postId === props.postId;
+  const thisPerson = (e: FeedEntry) => e.authorId === props.authorId || e.reposterId === props.authorId;
+
+  function run(confirmText: string | null, action: () => Promise<{ ok: boolean; error?: string }>, gone?: (e: FeedEntry) => boolean) {
     if (confirmText && !window.confirm(confirmText)) return;
     setOpen(false);
     startTransition(async () => {
       const res = await action();
       if (!res.ok && res.error) alert(res.error);
+      if (res.ok && gone) feed?.remove(gone);
     });
   }
 
@@ -74,7 +82,7 @@ export function PostMenu(props: Props) {
               <button
                 type="button"
                 className={`${item} text-danger`}
-                onClick={() => run("Delete this post? This can't be undone.", () => deletePostAction(props.postId))}
+                onClick={() => run("Delete this post? This can't be undone.", () => deletePostAction(props.postId), thisPost)}
               >
                 <Trash2 size={16} /> Delete post
               </button>
@@ -84,7 +92,9 @@ export function PostMenu(props: Props) {
               <button
                 type="button"
                 className={item}
-                onClick={() => run(`Mute @${props.authorUsername}? You won't see their posts. They won't know.`, () => muteAction(props.authorId, true))}
+                onClick={() =>
+                  run(`Mute @${props.authorUsername}? You won't see their posts. They won't know.`, () => muteAction(props.authorId, true), thisPerson)
+                }
               >
                 <VolumeX size={16} /> Mute @{props.authorUsername}
               </button>
@@ -92,8 +102,10 @@ export function PostMenu(props: Props) {
                 type="button"
                 className={item}
                 onClick={() =>
-                  run(`Block @${props.authorUsername}? Neither of you will see the other, and any follows are removed.`, () =>
-                    blockAction(props.authorId, true),
+                  run(
+                    `Block @${props.authorUsername}? Neither of you will see the other, and any follows are removed.`,
+                    () => blockAction(props.authorId, true),
+                    thisPerson,
                   )
                 }
               >

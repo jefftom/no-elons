@@ -1,62 +1,69 @@
-import Link from "next/link";
+import { feedQuery, type FeedSource, type GridSource } from "@/lib/feed-source";
+import type { GridPage } from "@/server/services/feeds";
 import type { FeedPage } from "@/server/views";
 import { EmptyState } from "./empty-state";
+import { feedEntry, gridEntry } from "./feed-entry";
+import { InfiniteFeed } from "./infinite-feed";
+import { InfiniteGrid } from "./infinite-grid";
+import { PhotoTile } from "./photo-grid";
 import { PostCard } from "./post-card";
 import type { ViewerInfo } from "./types";
 
-export function Pager({ basePath, nextCursor, hasCursor, params = {} }: { basePath: string; nextCursor: string | null; hasCursor: boolean; params?: Record<string, string> }) {
-  if (!nextCursor && !hasCursor) return null;
-  const href = (cursor?: string) => {
-    const q = new URLSearchParams(params);
-    if (cursor) q.set("cursor", cursor);
-    const s = q.toString();
-    return s ? `${basePath}?${s}` : basePath;
-  };
-  return (
-    <nav className="flex items-center justify-between gap-3 px-4 py-5 text-sm font-semibold">
-      {hasCursor ? (
-        <Link href={href()} className="btn-ghost">
-          ↑ Back to newest
-        </Link>
-      ) : (
-        <span />
-      )}
-      {nextCursor ? (
-        <Link href={href(nextCursor)} className="btn-outline" scroll>
-          Older posts ↓
-        </Link>
-      ) : (
-        <span className="text-muted">You&apos;re all caught up ✨</span>
-      )}
-    </nav>
-  );
-}
+type Common = {
+  viewer: ViewerInfo | null;
+  /** The page's own URL, for the "Older posts" and "Back to newest" links. */
+  basePath: string;
+  params?: Record<string, string>;
+  /** Opened part-way down with ?cursor=… */
+  hasCursor: boolean;
+  empty?: React.ReactNode;
+};
 
 export function Feed({
   page,
+  source,
   viewer,
   basePath,
-  hasCursor,
   params,
+  hasCursor,
   empty,
-}: {
-  page: FeedPage;
-  viewer: ViewerInfo | null;
-  basePath: string;
-  hasCursor: boolean;
-  params?: Record<string, string>;
-  empty?: React.ReactNode;
-}) {
-  if (!page.items.length && !hasCursor) return <>{empty ?? <EmptyState title="Nothing here yet" />}</>;
+  live,
+  caughtUp,
+}: Common & { page: FeedPage; source: FeedSource; live?: boolean; caughtUp?: boolean }) {
+  if (!page.items.length && !page.nextCursor && !hasCursor) return <>{empty ?? <EmptyState title="Nothing here yet" />}</>;
+  const query = feedQuery(source);
   return (
-    <div>
-      <div className="divide-y divide-line">
-        {page.items.map((item) => (
-          <PostCard key={item.key} item={item} viewer={viewer} />
-        ))}
-      </div>
-      <Pager basePath={basePath} nextCursor={page.nextCursor} hasCursor={hasCursor} params={params} />
-    </div>
+    <InfiniteFeed
+      key={query}
+      head={page.items.map((item) => feedEntry(item, <PostCard item={item} viewer={viewer} />))}
+      headCursor={page.nextCursor}
+      query={query}
+      viewer={viewer}
+      basePath={basePath}
+      params={params}
+      hasCursor={hasCursor}
+      live={live}
+      caughtUp={caughtUp}
+    />
+  );
+}
+
+export function PhotoFeed({ page, source, viewer, basePath, params, hasCursor, empty }: Common & { page: GridPage; source: GridSource }) {
+  if (!page.posts.length && !page.nextCursor && !hasCursor) return <>{empty ?? <EmptyState title="No photos yet" />}</>;
+  const query = feedQuery(source);
+  const hideCounts = viewer?.hideCounts ?? false;
+  return (
+    <InfiniteGrid
+      key={query}
+      head={page.posts.map((post) => gridEntry(post, <PhotoTile post={post} hideCounts={hideCounts} />))}
+      headCursor={page.nextCursor}
+      query={query}
+      viewerId={viewer?.id ?? null}
+      hideCounts={hideCounts}
+      basePath={basePath}
+      params={params}
+      hasCursor={hasCursor}
+    />
   );
 }
 

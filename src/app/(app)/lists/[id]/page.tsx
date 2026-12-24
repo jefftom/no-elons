@@ -35,6 +35,7 @@ export default async function ListPage({ params, searchParams }: Props) {
       {list.description ? <p className="border-b border-line px-4 py-3 text-[15px]">{list.description}</p> : null}
       <Feed
         page={page}
+        source={{ feed: "list", list: id.toLowerCase() }}
         viewer={viewer}
         basePath={`/lists/${id}`}
         hasCursor={!!cursor}

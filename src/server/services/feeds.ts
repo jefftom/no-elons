@@ -11,12 +11,16 @@
  * (see the Charter), not an implementation shortcut.
  */
 import { and, asc, desc, eq, gt, inArray, isNull, lt, notInArray, or, sql, type SQL } from "drizzle-orm";
+import type { FeedSource, GridSource, LiveSource } from "@/lib/feed-source";
 import { LIMITS } from "@/lib/limits";
 import { db } from "../db";
 import { bookmarks, follows, likes, listMembers, postHashtags, posts, users } from "../db/schema";
-import type { FeedItem, FeedPage, PostView } from "../views";
+import { AppError } from "../errors";
+import type { FeedItem, FeedPage, PostView, ProfileView, UserSummary } from "../views";
 import { assembleFeed, hydratePosts, type SkeletonRow } from "./hydration";
-import { hiddenAuthorIds } from "./relationships";
+import { getList } from "./lists";
+import { getRelationship, hiddenAuthorIds, profileContentHidden } from "./relationships";
+import { getProfile } from "./users";
 
 const live = () => and(isNull(posts.deletedAt), isNull(posts.removedAt));
 const skeletonColumns = { id: posts.id, authorId: posts.authorId, repostOfId: posts.repostOfId };
@@ -36,8 +40,16 @@ async function page(
   return { items, nextCursor: rows.length > limit ? slice[slice.length - 1].id : null };
 }
 
+/** `since` keeps only posts newer than an id: "what's new above the post I'm looking at?" */
+type FeedOptions = { since?: string };
+
 /** Home: you + everyone you follow, posts and reposts, newest first. */
-export async function homeFeed(viewerId: string, cursor: string | null, limit: number = LIMITS.pageSize): Promise<FeedPage> {
+export async function homeFeed(
+  viewerId: string,
+  cursor: string | null,
+  limit: number = LIMITS.pageSize,
+  { since }: FeedOptions = {},
+): Promise<FeedPage> {
   const hidden = await hiddenAuthorIds(viewerId);
   const followees = db.select({ id: follows.followeeId }).from(follows).where(eq(follows.followerId, viewerId));
   const rows = await db
@@ -56,6 +68,7 @@ export async function homeFeed(viewerId: string, cursor: string | null, limit: n
         ),
         hiddenFilter(hidden),
         cursor ? lt(posts.id, cursor) : undefined,
+        since ? gt(posts.id, since) : undefined,
       ),
     )
     .orderBy(desc(posts.id))
@@ -64,7 +77,12 @@ export async function homeFeed(viewerId: string, cursor: string | null, limit: n
 }
 
 /** Everyone: the public timeline. Original posts only (no replies, no reposts). */
-export async function everyoneFeed(viewerId: string | null, cursor: string | null, limit: number = LIMITS.pageSize): Promise<FeedPage> {
+export async function everyoneFeed(
+  viewerId: string | null,
+  cursor: string | null,
+  limit: number = LIMITS.pageSize,
+  { since }: FeedOptions = {},
+): Promise<FeedPage> {
   const hidden = await hiddenAuthorIds(viewerId);
   const rows = await db
     .select(skeletonColumns)
@@ -76,6 +94,7 @@ export async function everyoneFeed(viewerId: string | null, cursor: string | nul
         isNull(posts.repostOfId),
         hiddenFilter(hidden),
         cursor ? lt(posts.id, cursor) : undefined,
+        since ? gt(posts.id, since) : undefined,
       ),
     )
     .orderBy(desc(posts.id))
@@ -267,6 +286,82 @@ export async function listFeed(listId: string, viewerId: string | null, cursor: 
     .orderBy(desc(posts.id))
     .limit(limit + 1);
   return page(rows, limit, viewerId, hidden);
+}
+
+function requireViewerId(viewerId: string | null): string {
+  if (!viewerId) throw new AppError("Sign in to see that.", "forbidden");
+  return viewerId;
+}
+
+/** The same gate the profile pages apply: nothing across a block, nothing from a suspended account. */
+async function visibleProfile(username: string, viewerId: string | null): Promise<ProfileView> {
+  const profile = await getProfile(username);
+  if (!profile || profileContentHidden(profile, await getRelationship(viewerId, profile.id))) {
+    throw new AppError("That profile isn't available.", "not_found");
+  }
+  return profile;
+}
+
+/**
+ * One page of any feed, by name. This is what infinite scroll calls, so it
+ * repeats every permission check its page makes instead of trusting the caller.
+ */
+export async function loadFeed(source: FeedSource, viewerId: string | null, cursor: string | null): Promise<FeedPage> {
+  switch (source.feed) {
+    case "home":
+      return homeFeed(requireViewerId(viewerId), cursor);
+    case "everyone":
+      return everyoneFeed(viewerId, cursor);
+    case "likes":
+      return likesFeed(requireViewerId(viewerId), cursor);
+    case "bookmarks":
+      return bookmarksFeed(requireViewerId(viewerId), cursor);
+    case "profile":
+      return profileFeed((await visibleProfile(source.user, viewerId)).id, viewerId, "posts", cursor);
+    case "replies":
+      return profileFeed((await visibleProfile(source.user, viewerId)).id, viewerId, "replies", cursor);
+    case "tag":
+      return hashtagFeed(source.tag, viewerId, cursor);
+    case "search":
+      return searchPosts(source.q, viewerId, cursor);
+    case "list": {
+      const list = await getList(source.list, viewerId);
+      if (!list) throw new AppError("That list doesn't exist.", "not_found");
+      return listFeed(list.id, viewerId, cursor);
+    }
+  }
+}
+
+/** `loadFeed` for photo grids. */
+export async function loadGrid(source: GridSource, viewerId: string | null, cursor: string | null): Promise<GridPage> {
+  switch (source.feed) {
+    case "photos":
+      return photosFeed(viewerId, "everyone", cursor);
+    case "photos-following":
+      return photosFeed(requireViewerId(viewerId), "following", cursor);
+    case "grid":
+      return profileGrid((await visibleProfile(source.user, viewerId)).id, viewerId, cursor);
+  }
+}
+
+export type NewPosts = { count: number; more: boolean; people: UserSummary[] };
+
+/**
+ * What has arrived above `since`. Runs the real feed instead of a COUNT(*), so
+ * the pill never promises a post that hydration would then drop. When nothing
+ * is new (the usual case) that's one indexed query.
+ */
+export async function newPosts(source: LiveSource, viewerId: string | null, since: string): Promise<NewPosts> {
+  const page =
+    source.feed === "home"
+      ? await homeFeed(requireViewerId(viewerId), null, LIMITS.pageSize, { since })
+      : await everyoneFeed(viewerId, null, LIMITS.pageSize, { since });
+  const people = new Map<string, UserSummary>();
+  for (const item of page.items) {
+    const who = item.repostedBy ?? item.post.author;
+    if (people.size < 3) people.set(who.id, who);
+  }
+  return { count: page.items.length, more: page.nextCursor !== null, people: [...people.values()] };
 }
 
 export type ThreadView = {

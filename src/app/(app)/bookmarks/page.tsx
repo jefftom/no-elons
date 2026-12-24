@@ -17,6 +17,7 @@ export default async function BookmarksPage({ searchParams }: { searchParams: Pr
       <PageHeader title="Bookmarks" subtitle="Private to you" />
       <Feed
         page={page}
+        source={{ feed: "bookmarks" }}
         viewer={viewer}
         basePath="/bookmarks"
         hasCursor={!!cursor}

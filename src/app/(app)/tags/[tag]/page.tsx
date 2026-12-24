@@ -4,6 +4,7 @@ import { EmptyState, Feed } from "@/components/feed";
 import { PageHeader } from "@/components/page-header";
 import { getViewerInfo } from "@/server/auth/viewer";
 import { hashtagFeed } from "@/server/services/feeds";
+import { MAX_TAG_CHARS } from "@/lib/feed-source";
 import { parseCursor } from "@/lib/ids";
 
 type Props = { params: Promise<{ tag: string }>; searchParams: Promise<{ cursor?: string }> };
@@ -14,7 +15,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function TagPage({ params, searchParams }: Props) {
-  const tag = decodeURIComponent((await params).tag).toLowerCase().slice(0, 64);
+  const tag = decodeURIComponent((await params).tag).toLowerCase().slice(0, MAX_TAG_CHARS);
   const cursor = parseCursor((await searchParams).cursor);
   const viewer = await getViewerInfo();
   const page = await hashtagFeed(tag, viewer?.id ?? null, cursor);
@@ -23,6 +24,7 @@ export default async function TagPage({ params, searchParams }: Props) {
       <PageHeader title={`#${tag}`} subtitle="Every post with this tag, newest first" back />
       <Feed
         page={page}
+        source={{ feed: "tag", tag }}
         viewer={viewer}
         basePath={`/tags/${encodeURIComponent(tag)}`}
         hasCursor={!!cursor}

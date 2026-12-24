@@ -9,5 +9,5 @@ export default async function PhotosPage({ searchParams }: { searchParams: Promi
   const cursor = parseCursor((await searchParams).cursor);
   const viewer = await getViewerInfo();
   const page = await photosFeed(viewer?.id ?? null, "everyone", cursor);
-  return <PhotosView page={page} viewer={viewer} basePath="/photos" hasCursor={!!cursor} />;
+  return <PhotosView page={page} source={{ feed: "photos" }} viewer={viewer} basePath="/photos" hasCursor={!!cursor} />;
 }

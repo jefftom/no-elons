@@ -26,6 +26,7 @@ export default async function ProfilePostsPage({ params, searchParams }: Props) 
   return (
     <Feed
       page={page}
+      source={{ feed: "profile", user: profile.username }}
       viewer={viewer}
       basePath={`/@${profile.username}`}
       hasCursor={!!cursor}

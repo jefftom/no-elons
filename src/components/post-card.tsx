@@ -2,14 +2,13 @@ import Link from "next/link";
 import { Pin, Repeat2, ShieldCheck } from "lucide-react";
 import { editWindowOpen } from "@/lib/limits";
 import { ruleTitle } from "@/lib/rules";
-import { fullTimestamp } from "@/lib/time";
 import type { FeedItem, PostView, UserSummary } from "@/server/views";
 import { Avatar } from "./avatar";
 import { MediaGrid } from "./media-grid";
 import { PostActions } from "./post-actions";
 import { PostBody } from "./post-body";
 import { PostMenu } from "./post-menu";
-import { RelativeTime } from "./relative-time";
+import { FullTime, RelativeTime } from "./relative-time";
 import type { ViewerInfo } from "./types";
 
 export function RoleBadge({ role }: { role: UserSummary["role"] }) {
@@ -138,12 +137,26 @@ export function PostCard({ item, viewer, variant = "feed", threadLine = false }:
   const actions = (
     <PostActions
       postId={post.id}
+      viewerId={viewer?.id ?? null}
       counts={post.counts}
       viewerState={post.viewer}
       hideCounts={viewer?.hideCounts ?? false}
       size={variant === "focus" ? "lg" : "md"}
     />
   );
+  const photos = post.media.length ? (
+    <MediaGrid
+      media={post.media}
+      post={{
+        postId: post.id,
+        viewerId: viewer?.id ?? null,
+        viewerState: post.viewer,
+        counts: post.counts,
+        author: { username: post.author.username, displayName: post.author.displayName },
+        hideCounts: viewer?.hideCounts ?? false,
+      }}
+    />
+  ) : null;
   const replyContext = post.replyTo?.username ? (
     <div className="mt-0.5 text-sm text-muted">
       Replying to{" "}
@@ -155,7 +168,7 @@ export function PostCard({ item, viewer, variant = "feed", threadLine = false }:
 
   if (variant === "focus") {
     return (
-      <article className="border-b border-line px-4 pt-3 pb-1" id={post.id}>
+      <article className="post-row scroll-mt-[72px] border-b border-line px-4 pt-3 pb-1" id={post.id} data-post={post.id} tabIndex={-1}>
         <header className="flex items-center gap-3">
           <Link href={`/@${post.author.username}`}>
             <Avatar user={post.author} size={48} />
@@ -172,11 +185,11 @@ export function PostCard({ item, viewer, variant = "feed", threadLine = false }:
         {replyContext}
         <ContentWarning warning={post.contentWarning}>
           <PostBody body={post.body} className="mt-3 text-[19px] leading-7" />
-          <MediaGrid media={post.media} />
+          {photos}
           <QuoteCard quote={post.quote} />
         </ContentWarning>
         <div className="mt-4 flex flex-wrap items-center gap-x-1.5 border-b border-line pb-3 text-[15px] text-muted">
-          <time dateTime={post.createdAt.toISOString()}>{fullTimestamp(post.createdAt)}</time>
+          <FullTime date={post.createdAt} />
           {post.editedAt ? (
             <>
               <span>·</span>
@@ -211,7 +224,13 @@ export function PostCard({ item, viewer, variant = "feed", threadLine = false }:
   }
 
   return (
-    <article className="relative px-4 pt-3 pb-3 transition-colors hover:bg-surface-2/40" id={item.key}>
+    // An open menu lifts its whole row; otherwise the next post paints over it.
+    <article
+      className="post-row relative scroll-mt-[72px] px-4 pt-3 pb-3 transition-colors hover:bg-surface-2/40 has-[[aria-expanded=true]]:z-10"
+      id={item.key}
+      data-post={post.id}
+      tabIndex={-1}
+    >
       {/* The whole row opens the post; real links/buttons sit above this layer. */}
       <Link href={`/p/${post.id}`} className="absolute inset-0 z-0" aria-label={`Post by ${post.author.displayName}`} tabIndex={-1} />
       <div className="pointer-events-none relative z-[1]">
@@ -252,7 +271,7 @@ export function PostCard({ item, viewer, variant = "feed", threadLine = false }:
             {replyContext}
             <ContentWarning warning={post.contentWarning}>
               <PostBody body={post.body} className="mt-0.5 text-[15px] leading-[1.35]" />
-              <MediaGrid media={post.media} />
+              {photos}
               <QuoteCard quote={post.quote} />
             </ContentWarning>
             {actions}

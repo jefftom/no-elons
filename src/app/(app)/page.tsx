@@ -22,7 +22,7 @@ export default async function HomePage({ searchParams }: Props) {
         {!cursor ? <Landing goodbye={!!sp.goodbye} /> : <PageHeader title="Happening now" />}
         <div className="border-t border-line">
           <h2 className="px-4 pt-4 pb-1 font-display text-lg font-extrabold">Happening now on NoElons</h2>
-          <Feed page={page} viewer={null} basePath="/" hasCursor={!!cursor} />
+          <Feed page={page} source={{ feed: "everyone" }} live viewer={null} basePath="/" hasCursor={!!cursor} />
         </div>
       </>
     );
@@ -63,6 +63,9 @@ export default async function HomePage({ searchParams }: Props) {
       ) : null}
       <Feed
         page={page}
+        source={{ feed: "home" }}
+        live
+        caughtUp
         viewer={viewer}
         basePath="/"
         hasCursor={!!cursor}

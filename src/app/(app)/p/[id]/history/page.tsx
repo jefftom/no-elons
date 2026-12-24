@@ -5,7 +5,7 @@ import { getViewerInfo } from "@/server/auth/viewer";
 import { getPost } from "@/server/services/feeds";
 import { getRevisions } from "@/server/services/posts";
 import { isUuid } from "@/lib/ids";
-import { fullTimestamp } from "@/lib/time";
+import { FullTime } from "@/components/relative-time";
 import Link from "next/link";
 
 export const metadata = { title: "Edit history" };
@@ -39,9 +39,7 @@ export default async function HistoryPage({ params }: { params: Promise<{ id: st
               <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${v.current ? "bg-accent-soft text-accent" : "bg-surface-2 text-muted"}`}>
                 {v.current ? "Current" : i === versions.length - 1 ? "Original" : "Earlier version"}
               </span>
-              <time className="text-muted" dateTime={v.at.toISOString()}>
-                {fullTimestamp(v.at)}
-              </time>
+              <FullTime date={v.at} className="text-muted" />
             </div>
             {v.cw ? (
               <p className="mb-1 text-sm">

@@ -19,6 +19,8 @@ Start with `docs/ARCHITECTURE.md` (system design) and `docs/PRODUCT.md` (what we
   the seed script, tests, and future API/workers reuse them.
 - Every feed = a skeleton query (ordered ids) + `hydration.ts` (rendering data + visibility). Don't hand-roll post
   loading in a page; add a skeleton function in `services/feeds.ts`.
+- A new feed also needs a name in `lib/feed-source.ts` and a case in `loadFeed`/`loadGrid`, or it can't scroll past page
+  one. That case must repeat the page's permission checks: `/api/feed` is public. See "Scrolling" in the architecture doc.
 - Mutations go through Server Actions in `src/app/actions/*` which: authenticate, rate-limit, call one service,
   `refresh()`. Return `ActionResult` via `guarded()` so `AppError` messages reach the UI.
 - User text is rendered via `PostBody` (tokenizer → React nodes). Never `dangerouslySetInnerHTML`.

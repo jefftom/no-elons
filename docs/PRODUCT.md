@@ -104,7 +104,10 @@ people left their old platform.
 - Lists
 - Reports, moderator queue, suspensions, public transparency log, the Charter
 - Calm mode, JSON export, RSS, account deletion
-- Responsive (phone bottom tab bar), dark mode, keyboard and screen-reader friendly basics
+- Infinite scroll that keeps your place when you go Back, a "N new posts" pill that never moves the timeline under you,
+  and a "You're all caught up" marker
+- Full-screen photo viewer: swipe or arrow keys, alt text, double-tap to like
+- Responsive (phone bottom tab bar), dark mode, keyboard shortcuts (press `?`), and screen-reader friendly basics
 
 ## Roadmap
 
@@ -112,7 +115,7 @@ people left their old platform.
 
 | Phase | Theme | Highlights |
 | --- | --- | --- |
-| **1 (next 6–8 weeks)** | Polish and growth loops | Infinite scroll, image lightbox, link preview cards, email verification and password reset, onboarding with starter packs, follow import, Web Push, PWA install |
+| **1 (next 6–8 weeks)** | Polish and growth loops | ✅ Infinite scroll, ✅ image lightbox, link preview cards, email verification and password reset, onboarding with starter packs, follow import, Web Push, PWA install |
 | **2** | Open network | ActivityPub federation (follow from Mastodon/Threads), `rel=me` verification, account migration, public read API |
 | **3** | Community | Clubs, Notes (long-form), polls, "Today" (24h posts), appeals flow, elected moderators |
 | **4** | Choice | Opt-in custom feeds marketplace, composable labelers, E2EE DMs, video |

@@ -10,5 +10,5 @@ export default async function FollowingPhotosPage({ searchParams }: { searchPara
   const cursor = parseCursor((await searchParams).cursor);
   const viewer = await getViewerInfo();
   const page = await photosFeed(viewer!.id, "following", cursor);
-  return <PhotosView page={page} viewer={viewer} basePath="/photos/following" hasCursor={!!cursor} />;
+  return <PhotosView page={page} source={{ feed: "photos-following" }} viewer={viewer} basePath="/photos/following" hasCursor={!!cursor} />;
 }

@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { Search } from "lucide-react";
 import { trendingHashtags } from "@/server/services/discovery";
 import { whoToFollow } from "@/server/services/relationships";
+import { ShortcutsButton } from "../shortcuts";
 import { UserRow } from "../user-row";
 import type { ViewerInfo } from "../types";
 
@@ -103,6 +104,7 @@ export function RightRail({ viewer }: { viewer: ViewerInfo | null }) {
         <Link href="/charter#rules" className="hover:underline">Rules</Link>
         <Link href="/transparency" className="hover:underline">Transparency log</Link>
         <Link href="/everyone" className="hover:underline">Everyone</Link>
+        <ShortcutsButton className="hover:underline" />
         <span>© {new Date().getUTCFullYear()} NoElons · not affiliated with any billionaire</span>
       </footer>
     </div>
