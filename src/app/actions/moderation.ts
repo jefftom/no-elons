@@ -2,10 +2,13 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { getViewer, requireModerator } from "@/server/auth/viewer";
+import { canSendEmail } from "@/server/email";
 import { AppError } from "@/server/errors";
 import { rateLimit, LIMITS_PER_ACTION } from "@/server/rate-limit";
 import {
+  alertModerators,
   dismissReport,
   removePost,
   reportContent,
@@ -24,11 +27,12 @@ export async function reportAction(_prev: ActionResult, fd: FormData): Promise<A
     if (!rl.ok) throw new AppError("You've sent a lot of reports. Thank you — please try again later.", "rate_limited");
     const postId = str(fd, "postId");
     const userId = str(fd, "userId");
-    await reportContent(
+    const { urgent } = await reportContent(
       viewer.id,
       { postId: isUuid(postId) ? postId : null, userId: isUuid(userId) ? userId : null },
       { rule: str(fd, "rule"), details: str(fd, "details") },
     );
+    if (urgent && canSendEmail()) after(() => alertModerators().catch((err) => console.error("[urgent report]", (err as Error).message)));
   });
   if (!result.ok) return result;
   redirect("/report/thanks");

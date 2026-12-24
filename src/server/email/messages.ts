@@ -54,6 +54,21 @@ ${link("/forgot")}`,
   };
 }
 
+/** Says nothing about the report itself: it can be distressing, and it names people. */
+export function urgentReportEmail({ email, username }: Recipient): Email {
+  return {
+    to: email,
+    subject: "Urgent report on NoElons",
+    text: `Hi @${username},
+
+Someone just sent an urgent report: a threat, someone's private information, intimate images or child safety. It's at the top of the queue:
+
+${link("/admin")}
+
+More may arrive in the next few minutes without another email.`,
+  };
+}
+
 export function passwordChangedEmail({ email, username }: Recipient): Email {
   return {
     to: email,

@@ -427,6 +427,8 @@ export const reports = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     /** Rule code from src/lib/rules.ts */
     rule: text("rule").notNull(),
+    /** The rule's priority when it was reported: 1 is urgent. Orders the queue. */
+    priority: smallint("priority").notNull().default(3),
     details: text("details").notNull().default(""),
     status: reportStatus("status").notNull().default("open"),
     resolvedById: uuid("resolved_by_id").references(() => users.id, { onDelete: "set null" }),
@@ -434,7 +436,7 @@ export const reports = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
-    index("reports_status_idx").on(t.status, t.id.desc()),
+    index("reports_queue_idx").on(t.status, t.priority, t.id),
     index("reports_post_idx").on(t.postId),
   ],
 );
@@ -445,6 +447,8 @@ export const moderationActionType = pgEnum("moderation_action_type", [
   "suspend_user",
   "unsuspend_user",
   "dismiss_report",
+  "grant_role",
+  "revoke_role",
 ]);
 
 /**

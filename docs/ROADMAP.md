@@ -32,9 +32,9 @@ The MVP proves the product works: a chronological Home, the photo Grid, the Char
 - [ ] Charter v1.0 is published. The rulebook covers self-harm, violent extremism, public figures and credible threats, synthetic media, automated accounts, civic integrity, copyright and underage users.
 - [ ] Password reset, email verification and verified-only posting are live. (Built 2026-12-24. Waiting on an email provider.)
 - [ ] `signup_mode` (open, invite, closed) works as the kill switch, and every change to it is logged on `/transparency`.
-- [ ] Staff role changes go through a logged `setRole`, so `promote.ts` can no longer change roles silently.
+- [x] Staff role changes go through a logged `setRole`, so `promote.ts` can no longer change roles silently.
 - [ ] Media sits in a private bucket behind a CDN, `/media` checks visibility, and purge-on-removal works. PITR is on, and one restore drill has passed inside the cloud account.
-- [ ] The report queue is sorted by severity then age. P0 reports page the founder and one paid backup. `docs/MODERATION.md` exists.
+- [ ] The report queue is sorted by severity then age (✅ 2026-12-24). P0 reports page the founder and one paid backup. `docs/MODERATION.md` exists.
 - [ ] CSAM launch slice: NCMEC reporting by hand, legal holds, removed posts can't be deleted by their author, `reports` foreign keys no longer cascade, quarantine and blurred review.
 - [ ] A public notice form that works without logging in (NCII within 48h, DMCA, illegal content, law enforcement). Today `report/page.tsx` calls `requireViewer`.
 - [ ] Suspended members receive a statement of reasons with a signed link to appeal and to export their data.
@@ -51,8 +51,8 @@ The MVP proves the product works: a chronological Home, the photo Grid, the Char
 | Private staging and dogfood | The cheapest test of the core bet. Also the rehearsal target for everything below | S | Fix pack | Infrastructure as described in move 2. An env check in `signupAction` closes signup. Tester agreement, weekly calls |
 | Runtime minimum | Silent dev fallbacks: known DB credentials, cookies without `Secure`, the seed admin | M | — | `env.ts`, instrumentation, health and ready checks, `tini`, pinned images, migrations run under an advisory lock |
 | Transactional email | Account recovery, plus defence against email squatting | M | — | ✅ `src/server/email/`, `email_tokens`, `/forgot` and `/reset/[token]`. ✅ `/confirm/[token]`, posting only after confirming, and changing your address. Next: remove accounts that never confirm |
-| Logged `setRole` | Closes the most quotable hole in the "no owner override" claim | S | — | `grant_role` and `revoke_role` actions. `promote.ts` calls `setRole` |
-| Moderation minimum | Today `openReports` sorts by `desc(reports.id)` (`moderation.ts:85`), so CSAM reports sink under spam | S | — | Severity per rule, `reports.priority`, `MOD_PAGER_WEBHOOK_URL`, `docs/MODERATION.md` |
+| Logged `setRole` (✅) | Closes the most quotable hole in the "no owner override" claim | S | — | ✅ `grant_role` and `revoke_role` appear on `/transparency`. `promote.ts` calls `setRole` |
+| Moderation minimum (mostly ✅) | CSAM reports used to sink under spam | S | — | ✅ A priority for every rule, the queue sorted by it and then by age, and an email to moderators for urgent reports. Still to do: `docs/MODERATION.md`, and a pager that wakes someone up |
 | Contrast tokens (✅ tokens fixed) | Primary buttons and every link failed AA | S | — | ✅ `globals.css` tokens. Still to do: a `tests/contrast.test.ts` guard so it can't regress |
 
 ## Next (2-8 weeks)

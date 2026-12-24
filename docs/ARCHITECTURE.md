@@ -392,6 +392,11 @@ flowchart LR
 
 - Reports must cite a **rule code** from `src/lib/rules.ts`. Codes are stable identifiers: new ones are appended,
   never renumbered.
+- The queue is sorted by urgency, then by how long a report has waited. Each rule in `lib/rules.ts` has a priority.
+  Reports of threats, doxxing, intimate images and child safety are urgent, and also email every active moderator, at
+  most once per quarter of an hour. The email says nothing about the report itself.
+- `setRole` is the only way to give or take away moderator powers. It's run from the server (`npm run promote`) and
+  always appears in the public log.
 - Every action, including dismissals, appends to `moderation_actions`. `/transparency` renders it publicly with 30-day
   aggregates by rule. Moderator ids are stored for internal audit but **never** returned by the public query.
 - Removal is reversible (appeals) and distinct from author deletion. Suspension purges sessions immediately, and
