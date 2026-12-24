@@ -7,12 +7,13 @@ export class LocalStorage implements BlobStorage {
   private readonly publicBase: string;
 
   constructor(root = process.env.MEDIA_DIR ?? "./.data/media", publicBase = process.env.MEDIA_PUBLIC_BASE_URL ?? "/media") {
-    this.root = path.resolve(root);
+    // Without the ignore, the build can't tell what this path is and packs the whole project, uploaded photos included.
+    this.root = path.resolve(/*turbopackIgnore: true*/ root);
     this.publicBase = publicBase.replace(/\/$/, "");
   }
 
   private resolve(key: string): string {
-    const full = path.resolve(this.root, key);
+    const full = path.resolve(/*turbopackIgnore: true*/ this.root, key);
     if (!full.startsWith(this.root + path.sep)) throw new Error("Invalid storage key");
     return full;
   }
