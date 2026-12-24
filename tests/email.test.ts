@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { explainEmailError } from "@/server/email/explain";
 import { passwordChangedEmail, passwordResetEmail } from "@/server/email/messages";
 import { SmtpSender } from "@/server/email/smtp";
 import { startSmtp } from "./smtp";
@@ -53,6 +54,41 @@ describe("choosing how to send", () => {
     } finally {
       await smtp.stop();
     }
+  });
+});
+
+describe("explaining what went wrong", () => {
+  const login = (line: string) => (/^EHLO/i.test(line) ? "250-test\r\n250 AUTH PLAIN" : undefined);
+  const problem = async (url: string, act: "send" | "check" = "send") => {
+    const sender = new SmtpSender(url, "a@noelons.example");
+    return (act === "send" ? sender.send(EMAIL) : sender.check()).then(() => "worked", explainEmailError);
+  };
+  const against = async (answer: (line: string) => string | undefined, act?: "send" | "check") => {
+    const smtp = await startSmtp("127.0.0.1", answer);
+    try {
+      return await problem(smtp.url.replace("//", "//resend:s3cret@"), act);
+    } finally {
+      await smtp.stop();
+    }
+  };
+
+  it("points at the setting to fix", async () => {
+    const wrongKey = (l: string) => (/^AUTH/i.test(l) ? "535 API key is invalid" : login(l));
+    for (const act of ["send", "check"] as const) expect(await against(wrongKey, act)).toMatch(/username or password.*API key is invalid/);
+    const loggedIn = (l: string) => (/^AUTH/i.test(l) ? "235 OK" : login(l));
+    expect(await against(loggedIn, "check")).toBe("worked");
+    expect(await against(loggedIn)).toBe("worked");
+    for (const refused of [/^MAIL/i, /^RCPT/i, /^\.$/]) {
+      expect(await against((l) => (refused.test(l) ? "550 The domain is not verified" : loggedIn(l)))).toMatch(/refused the message.*domain is not verified.*EMAIL_FROM/);
+    }
+    expect(await problem("smtp://127.0.0.1:1")).toMatch(/Nothing is listening/);
+    const plain = await startSmtp();
+    expect(await problem(plain.url.replace("smtp:", "smtps:"))).toMatch(/secure connection/);
+    await plain.stop();
+  });
+
+  it("never repeats the password", async () => {
+    expect(await against((l) => (/^AUTH/i.test(l) ? "535 no" : login(l)))).not.toContain("s3cret");
   });
 });
 

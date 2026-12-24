@@ -54,6 +54,19 @@ ${link("/forgot")}`,
   };
 }
 
+/** Sent by `npm run email:test`. */
+export function testEmail(to: string): Email {
+  return {
+    to,
+    subject: "NoElons can send email",
+    text: `It works. Password resets, address confirmations and urgent report alerts will arrive like this one.
+
+Links in those emails will start with ${link("/")}
+
+If that isn't your site's address, change PUBLIC_URL.`,
+  };
+}
+
 /** Says nothing about the report itself: it can be distressing, and it names people. */
 export function urgentReportEmail({ email, username }: Recipient): Email {
   return {

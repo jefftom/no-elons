@@ -23,6 +23,10 @@ export class SmtpSender implements EmailSender {
     });
   }
 
+  async check(): Promise<void> {
+    await this.transport.verify();
+  }
+
   async send({ to, subject, text }: Email): Promise<void> {
     await this.transport.sendMail({
       from: this.from,
