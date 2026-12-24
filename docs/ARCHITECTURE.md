@@ -119,6 +119,28 @@ Every list in the product goes through this shape: Home, Everyone, Photos, profi
 likes, thread replies, and notifications. A feed is a skeleton query (which ids, in what order), then hydration (what
 they look like to this viewer). See §6.
 
+### Scrolling (page two onwards)
+
+Page one is always server-rendered. Later pages come from `GET /api/feed?feed=…&cursor=…`, a route handler rather than
+a Server Action because it only reads, and because Next dispatches Server Actions one at a time.
+
+- **A feed has a name.** `lib/feed-source.ts` defines every feed as data (`{ feed: "tag", tag: "sketchday" }`) and
+  parses it strictly from a query string. `feeds.loadFeed` / `loadGrid` turn that name into the right skeleton and
+  **repeat every permission check the page makes** (signed in, blocked, suspended, private list), because anyone can
+  call the endpoint. Responses are `private, no-store`.
+- **The server owns the head, the browser owns the tail.** `refresh()` after an action re-renders page one only.
+  `lib/feed-merge.ts` stitches the fresh head onto the pages already loaded without losing or repeating a post. It's a
+  set of pure functions with their own tests.
+- **Back keeps your place.** Loaded pages are held in memory per history entry (keyed by the router's `bfcacheId`), so
+  Back returns to the post you left, and a fresh visit starts at the top.
+- **Likes, reposts, and bookmarks** go through one small per-tab store (`lib/toggle-store.ts`), so the feed, the photo
+  viewer, and a page restored by Back always agree. A failed action rolls back.
+- **New posts** are polled from `/api/feed/new?since=…` every 45 seconds while the tab is visible. It runs the real feed
+  rather than a `COUNT`, so the pill never promises a post that hydration would drop. The timeline never moves until
+  you press the pill. The upgrade path is the SSE service in §9.
+- **"You're all caught up"** is worked out in the browser. How far you've read stays in `localStorage` and is never sent
+  to the server.
+
 ### Write path (e.g. posting with photos)
 
 ```mermaid

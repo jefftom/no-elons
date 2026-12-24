@@ -85,7 +85,7 @@ The MVP proves the product works: a chronological Home, the photo Grid, the Char
 | Support desk | A `/help` section, a signed-out `/contact` form, a recovery policy and a `staff_actions` audit log | M | Email |
 | rel=me verification | Protects arriving journalists from impersonation | S | Minimal outbound fetcher |
 | AI-training stance | A one-line Terms clause, robots rules for AI crawlers and a TDMRep header | S | Legal |
-| Local times and `dir=auto` | Every timestamp currently shows in UTC | S | — |
+| `dir=auto` on post text | Right-to-left posts currently align left. (✅ The other half of this row, timestamps in the reader's own time zone, shipped 2026-12-24) | S | — |
 
 ## Later (after traction)
 
@@ -93,7 +93,7 @@ The MVP proves the product works: a chronological Home, the photo Grid, the Char
 |---|---|---|---|
 | Harassment and filter controls | L | A11y primitives | Reply policies, hidden replies, muted words, notification preferences |
 | Starter packs and `followMany` | L | Invites | Consent-based, public only |
-| Reading experience | XL | Storage | Image variants and srcset, a lightbox, a "N new posts" pill, a real caught-up marker |
+| Image variants and srcset | L | Storage | What's left of the "Reading experience" row. ✅ Shipped 2026-12-24: infinite scroll that survives Back, a photo viewer, a "N new posts" pill, a real caught-up marker, keyboard shortcuts |
 | Composer | L | Worker, SSRF fetcher | Drafts, client-side resize first. Link previews last |
 | PWA, push and calm digest | L | Worker, email | Ship after there is evidence people engage |
 | Search upgrades | M | — | Operators, indexed alt text, typeahead |
