@@ -471,12 +471,18 @@ log.
 ## 14. Operations
 
 - **Migrations:** `drizzle-kit generate` turns schema diffs into SQL files committed under `drizzle/`.
-  `scripts/migrate.mjs` (plain JS, so it runs in the slim production image) applies them on boot. Migrations must stay
+  `scripts/migrate.mjs` (plain JS, so it runs in the slim production image) applies them on boot. Servers that start
+  together take turns, using a Postgres advisory lock. Migrations must stay
   backwards-compatible with the previous app version (expand, then contract) so rolling deploys work.
+- **Startup checks:** `src/instrumentation.ts` runs `checkStartup` before the first request. Development defaults that
+  would be dangerous on a real site (`src/server/settings.ts`) stop a production server from starting. A database that is
+  slow to start doesn't.
+- **Health:** `/api/health` says the server is running. `/api/ready` also asks the database, sharing one query between
+  callers so that asking a lot can't tie up connections.
 - **Backups:** continuous WAL archiving / PITR on the managed Postgres, plus bucket versioning for media. Restores
   are drilled quarterly.
 - **Observability:** structured logs from actions (`[action] unexpected error`), Next's OpenTelemetry hook
-  (`instrumentation.ts`) for traces, and Postgres `pg_stat_statements` for slow-query review. SLOs: home timeline
+  (`instrumentation.ts`, not connected yet) for traces, and Postgres `pg_stat_statements` for slow-query review. SLOs: home timeline
   p95 < 300 ms, post publish p95 < 800 ms with photos.
 - **Deployment:** the `Dockerfile` builds a slim standalone Next server image that runs migrations, then
   `server.js`. `docker compose --profile full up` runs the whole stack locally. Any container host works (Fly, Render,

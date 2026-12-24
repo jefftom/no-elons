@@ -1,0 +1,36 @@
+import { and, isNull, ne } from "drizzle-orm";
+import { verifyPassword } from "./auth/password";
+import { db } from "./db";
+import { users } from "./db/schema";
+import { checkSettings, DEMO_PASSWORD, isLocalHost } from "./settings";
+
+/** Moderators and admins anyone could log in as, because they still have the password from the README. */
+export async function staffWithDemoPassword(): Promise<string[]> {
+  const staff = await db
+    .select({ username: users.username, passwordHash: users.passwordHash })
+    .from(users)
+    .where(and(ne(users.role, "user"), isNull(users.suspendedAt)));
+  const found: string[] = [];
+  for (const s of staff) if (await verifyPassword(s.passwordHash, DEMO_PASSWORD)) found.push(s.username);
+  return found;
+}
+
+/** Runs once, before a production server answers its first request. */
+export async function checkStartup(): Promise<void> {
+  const { problems, warnings } = checkSettings(process.env);
+  if (!problems.length && !isLocalHost(new URL(process.env.PUBLIC_URL!).hostname)) {
+    try {
+      for (const name of await staffWithDemoPassword()) {
+        problems.push(`@${name} is staff and still has the demo password, which is public. Change it, or remove their role with: npm run promote -- ${name} user`);
+      }
+    } catch (err) {
+      // The database may only be slow to start. /api/ready reports whether it's there.
+      const cause = (err as Error).cause ?? err; // Drizzle's own message is only the query.
+      console.error("[startup] couldn't check staff passwords:", (cause as { code?: string }).code ?? (cause as Error).message);
+    }
+  }
+  for (const w of warnings) console.warn(`[startup] ${w}`);
+  if (!problems.length) return;
+  console.error(`\nNoElons can't start:\n${problems.map((p) => `  ✗ ${p}`).join("\n")}\n\nSee "Going live" in the README.\n`);
+  process.exit(1);
+}

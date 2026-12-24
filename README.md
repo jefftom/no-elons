@@ -50,6 +50,24 @@ Make your own account a moderator: `npm run promote -- yourname moderator`.
 docker compose --profile full up --build    # app on :3000, migrations run on boot
 ```
 
+### Going live
+
+A production server checks its settings before it starts, and says what's wrong if it can't. It needs:
+
+- **`PUBLIC_URL`**: the site's address, starting with `https://`.
+- **`DATABASE_URL`**: a Postgres database with its own password, not the example one.
+- **No demo accounts with staff powers.** Everyone knows their password. Run migrations only, and don't seed.
+
+It also warns you if `SMTP_URL` (outgoing email) or `MEDIA_DIR` (where photos are kept) is missing. With `PUBLIC_URL` on
+`localhost` it skips the strict checks, so you can try the production build on your own computer.
+
+Point your host's health checks at these:
+
+| Address | Meaning | If it fails |
+| --- | --- | --- |
+| `/api/health` | The server is running | Restart it. The Docker image checks this one itself. |
+| `/api/ready` | It can reach the database too | Send visitors elsewhere. Restarting won't help. |
+
 ## Scripts
 
 | Command | What it does |
@@ -61,7 +79,7 @@ docker compose --profile full up --build    # app on :3000, migrations run on bo
 | `npm run db:generate` | Diff `src/server/db/schema.ts` → new SQL migration in `drizzle/` |
 | `npm run db:migrate` | Apply migrations |
 | `npm run db:seed` | Seed demo data (only into an empty DB) |
-| `npm run db:reset` | Drop everything, migrate, seed (dev only) |
+| `npm run db:reset` | Drop everything, migrate, seed (dev only). Refuses a database that isn't on this computer |
 | `npm run promote -- <user> [role]` | Make someone a `moderator` / `admin` / `user`. Published in the transparency log |
 
 ## Stack
@@ -88,8 +106,8 @@ docs/               product brief, architecture, ADRs
 
 | Variable | Default | Notes |
 | --- | --- | --- |
-| `DATABASE_URL` | `postgres://noelons:noelons@localhost:5432/noelons` | |
-| `PUBLIC_URL` | `http://localhost:3000` | Absolute links (RSS, export). `https://…` also turns on `Secure` cookies. |
+| `DATABASE_URL` | `postgres://noelons:noelons@localhost:5432/noelons` | Required in production |
+| `PUBLIC_URL` | `http://localhost:3000` | Absolute links (RSS, export, emails). Required in production, starting with `https://`, which also turns on `Secure` cookies. |
 | `SMTP_URL` | | Outgoing email, e.g. `smtps://user:password@smtp.example.com`. Any provider works. Without it, development prints emails in the terminal. Production can't reset passwords, and doesn't ask members to confirm their address. Production also needs `PUBLIC_URL`. |
 | `EMAIL_FROM` | `NoElons <no-reply@your-domain>` | Who emails come from. Your provider must allow this address. |
 | `MEDIA_DIR` | `./.data/media` | Where the local storage driver writes images |
