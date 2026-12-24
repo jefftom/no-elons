@@ -64,6 +64,11 @@ export async function getRelationship(viewerId: string | null, targetId: string)
   };
 }
 
+/** Whether a profile's posts are off-limits to this viewer. One rule for the pages and the feed API. */
+export function profileContentHidden(profile: { suspended: boolean }, relationship: Relationship): boolean {
+  return profile.suspended || relationship.blockedBy || relationship.blocking;
+}
+
 async function requireActiveUser(id: string, exec: Executor) {
   const [u] = await exec.select({ id: users.id, suspendedAt: users.suspendedAt }).from(users).where(eq(users.id, id));
   if (!u || u.suspendedAt) throw new AppError("That account isn't available.", "not_found");
