@@ -80,7 +80,7 @@ The MVP proves the product works: a chronological Home, the photo Grid, the Char
 | Security hardening | Staff passkeys, CSP and HSTS, `clientIp` (`viewer.ts:83`), kill switches. Plus an external review of auth, sessions, uploads and `/media` | M | Runtime |
 | Edge protection and surge plan | One viral quote-post would hit a single Node process with a pool of 10 connections | M | Staging |
 | Rest of the anti-spam baseline | Trust tiers, a durable Postgres rate limiter, ALTCHA, display-name confusable checks | L | Email |
-| Share-card fix | Suspended profiles leak their bio and avatar in previews. Add full OG metadata and canonical URLs | S | — |
+| Share-card fix (✅) | Suspended profiles leaked their name, bio, picture, banner and location | S | — |
 | Data rights, launch slice | Media bytes in the export zip, username tombstones, a retention script | M | Worker |
 | Support desk | A `/help` section, a signed-out `/contact` form, a recovery policy and a `staff_actions` audit log | M | Email |
 | rel=me verification | Protects arriving journalists from impersonation | S | Minimal outbound fetcher |

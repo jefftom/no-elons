@@ -10,22 +10,15 @@ import { PostBody } from "@/components/post-body";
 import { ProfileMenu } from "@/components/profile-menu";
 import { Tabs } from "@/components/tabs";
 import { bannerGradient } from "@/lib/colors";
+import { profileCard } from "@/lib/share";
 import { compactNumber, joinedDate } from "@/lib/time";
 import { loadProfile } from "./data";
 
 type Props = { children: React.ReactNode; params: Promise<{ username: string }> };
 
 export async function generateMetadata({ params }: { params: Promise<{ username: string }> }): Promise<Metadata> {
-  const { username } = await params;
-  const data = await loadProfile(username);
-  if (!data) return { title: "Profile not found" };
-  const { profile } = data;
-  return {
-    title: `${profile.displayName} (@${profile.username})`,
-    description: profile.bio || `${profile.displayName} is on NoElons.`,
-    alternates: { types: { "application/rss+xml": `/@${profile.username}/rss` } },
-    openGraph: { images: profile.avatarUrl ? [profile.avatarUrl] : undefined },
-  };
+  const data = await loadProfile((await params).username);
+  return data ? profileCard(data.profile) : { title: "Profile not found" };
 }
 
 export default async function ProfileLayout({ children, params }: Props) {
@@ -87,14 +80,14 @@ export default async function ProfileLayout({ children, params }: Props) {
               {relationship.followedBy ? <span className="rounded bg-surface-2 px-1.5 py-0.5 text-xs font-semibold">Follows you</span> : null}
             </div>
           </div>
-          {!profile.suspended && profile.bio ? <PostBody body={profile.bio} className="mt-3 text-[15px] leading-snug" /> : null}
+          {profile.bio ? <PostBody body={profile.bio} className="mt-3 text-[15px] leading-snug" /> : null}
           <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[15px] text-muted">
             {profile.location ? (
               <span className="flex items-center gap-1">
                 <MapPin size={16} /> {profile.location}
               </span>
             ) : null}
-            {profile.website && !profile.suspended ? (
+            {profile.website ? (
               <a href={profile.website} target="_blank" rel="noopener noreferrer me" className="link flex items-center gap-1">
                 <Link2 size={16} /> {websiteLabel}
               </a>
