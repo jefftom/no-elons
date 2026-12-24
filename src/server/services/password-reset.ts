@@ -1,8 +1,9 @@
 /** Getting back into an account with an emailed link. */
-import { and, count, eq, gt, lt } from "drizzle-orm";
+import { and, count, eq, sql } from "drizzle-orm";
 import { firstError, newPasswordSchema } from "@/lib/validation";
+import { createLink, deliverLink, liveLink, sweepLinks } from "../auth/email-links";
 import { hashPassword } from "../auth/password";
-import { generateToken, hashToken, isToken } from "../auth/token";
+import { hashToken, isToken } from "../auth/token";
 import { db } from "../db";
 import { emailTokens, users } from "../db/schema";
 import { sendEmail, type Email } from "../email";
@@ -20,8 +21,6 @@ const MAX_LIVE_LINKS = 3;
 
 const EXPIRED = "This link has expired or was already used. Ask for a new one.";
 
-const live = (now = new Date()) => and(eq(emailTokens.purpose, "password_reset"), gt(emailTokens.expiresAt, now));
-
 /**
  * Emails a reset link if the account exists. The caller must not reveal
  * whether it did, nor wait for this before answering: how long it takes tells.
@@ -32,33 +31,16 @@ export async function requestPasswordReset(
 ): Promise<void> {
   const user = await findByIdentifier(identifier);
   if (!user) return;
-  await db.delete(emailTokens).where(lt(emailTokens.expiresAt, new Date()));
+  await sweepLinks();
 
-  const token = generateToken();
-  const id = hashToken(token);
-  const issued = await db.transaction(async (tx) => {
+  const token = await db.transaction(async (tx) => {
     // One request at a time per account, or simultaneous ones could each count two and send a fourth.
     await tx.select({ id: users.id }).from(users).where(eq(users.id, user.id)).for("no key update");
-    const [{ n }] = await tx.select({ n: count() }).from(emailTokens).where(and(eq(emailTokens.userId, user.id), live()));
-    if (n >= MAX_LIVE_LINKS) return false;
-    await tx.insert(emailTokens).values({
-      id,
-      userId: user.id,
-      purpose: "password_reset",
-      email: user.email,
-      expiresAt: new Date(Date.now() + LINK_TTL_MS),
-    });
-    return true;
+    const [{ n }] = await tx.select({ n: count() }).from(emailTokens).where(and(eq(emailTokens.userId, user.id), liveLink("password_reset")));
+    if (n >= MAX_LIVE_LINKS) return null;
+    return createLink(tx, { userId: user.id, purpose: "password_reset", email: user.email, ttlMs: LINK_TTL_MS });
   });
-  if (!issued) return;
-
-  try {
-    await send(passwordResetEmail(user, token));
-  } catch (err) {
-    // A link nobody received shouldn't count towards the limit.
-    await db.delete(emailTokens).where(eq(emailTokens.id, id));
-    throw err;
-  }
+  if (token) await deliverLink(token, () => send(passwordResetEmail(user, token)));
 }
 
 /** Whose password this link resets, or null if it no longer works. Looking doesn't use it up: mail scanners open links too. */
@@ -68,7 +50,7 @@ export async function resetLinkOwner(token: string): Promise<{ username: string 
     .select({ username: users.username })
     .from(emailTokens)
     .innerJoin(users, and(eq(users.id, emailTokens.userId), eq(users.email, emailTokens.email)))
-    .where(and(eq(emailTokens.id, hashToken(token)), live()));
+    .where(and(eq(emailTokens.id, hashToken(token)), liveLink("password_reset")));
   return row ?? null;
 }
 
@@ -81,10 +63,16 @@ export async function resetPassword(token: string, password: string): Promise<Us
   const passwordHash = await hashPassword(parsed.data);
 
   return db.transaction(async (tx) => {
-    const [used] = await tx.delete(emailTokens).where(and(eq(emailTokens.id, hashToken(token)), live())).returning();
+    const [used] = await tx.delete(emailTokens).where(and(eq(emailTokens.id, hashToken(token)), liveLink("password_reset"))).returning();
     if (!used) throw new AppError(EXPIRED, "not_found");
-    const user = await setPassword(tx, used.userId, passwordHash);
-    if (!user || user.email !== used.email) throw new AppError(EXPIRED, "not_found");
+    await setPassword(tx, used.userId, passwordHash);
+    // They just opened mail we sent to this address, which is all that confirming it asks for.
+    const [user] = await tx
+      .update(users)
+      .set({ emailVerifiedAt: sql`coalesce(${users.emailVerifiedAt}, now())` })
+      .where(and(eq(users.id, used.userId), eq(users.email, used.email)))
+      .returning();
+    if (!user) throw new AppError(EXPIRED, "not_found");
     return user;
   });
 }

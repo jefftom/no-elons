@@ -116,7 +116,7 @@ people left their old platform.
 
 | Phase | Theme | Highlights |
 | --- | --- | --- |
-| **1 (next 6–8 weeks)** | Polish and growth loops | ✅ Infinite scroll, ✅ image lightbox, ✅ link preview cards, ✅ password reset, email verification, onboarding with starter packs, follow import, Web Push, PWA install |
+| **1 (next 6–8 weeks)** | Polish and growth loops | ✅ Infinite scroll, ✅ image lightbox, ✅ link preview cards, ✅ password reset, ✅ email verification, onboarding with starter packs, follow import, Web Push, PWA install |
 | **2** | Open network | ActivityPub federation (follow from Mastodon/Threads), `rel=me` verification, account migration, public read API |
 | **3** | Community | Clubs, Notes (long-form), polls, "Today" (24h posts), appeals flow, elected moderators |
 | **4** | Choice | Opt-in custom feeds marketplace, composable labelers, E2EE DMs, video |

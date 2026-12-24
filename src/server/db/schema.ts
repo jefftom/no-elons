@@ -49,6 +49,8 @@ export const users = pgTable(
     id: id(),
     username: text("username").notNull(),
     email: text("email").notNull(),
+    /** When they proved the address is theirs. Until then they can't post (see `mustConfirmEmail`). */
+    emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
     passwordHash: text("password_hash").notNull(),
     displayName: text("display_name").notNull(),
     bio: text("bio").notNull().default(""),
@@ -91,7 +93,7 @@ export const sessions = pgTable(
   (t) => [index("sessions_user_idx").on(t.userId)],
 );
 
-export const emailTokenPurpose = pgEnum("email_token_purpose", ["password_reset"]);
+export const emailTokenPurpose = pgEnum("email_token_purpose", ["password_reset", "confirm_email"]);
 
 /** Links we've emailed that prove someone can read that inbox. */
 export const emailTokens = pgTable(
@@ -103,7 +105,7 @@ export const emailTokens = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     purpose: emailTokenPurpose("purpose").notNull(),
-    /** Where we sent it. If the account's address changes, the link stops working. */
+    /** Where we sent it. A reset link stops working if the account's address changes. A confirmation makes this the address. */
     email: text("email").notNull(),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     createdAt: createdAt(),

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useState } from "react";
+import { cancelEmailChangeAction, changeEmailAction, resendConfirmationAction } from "@/app/actions/email";
 import { changePasswordAction, deleteAccountAction, updateProfileAction } from "@/app/actions/settings";
 import { Avatar } from "@/components/avatar";
 import { FormMessage, SubmitButton } from "@/components/submit-button";
@@ -101,6 +102,56 @@ export function ProfileForm({ profile }: { profile: ProfileView }) {
         <SubmitButton pendingText="Saving…">Save profile</SubmitButton>
       </div>
     </form>
+  );
+}
+
+export function EmailForm({ current, confirmed, pending }: { current: string; confirmed: boolean; pending: string | null }) {
+  const [state, action] = useActionState(changeEmailAction, { ok: true });
+  const [resend, resendAction] = useActionState(resendConfirmationAction, { ok: true });
+  const sent = resend.ok && "sent" in resend && resend.sent;
+  return (
+    <div className="flex flex-col gap-4 sm:max-w-sm">
+      <div className="text-[15px]">
+        <strong className="break-words">{current}</strong>
+        {confirmed ? (
+          <span className="ml-2 text-sm font-semibold text-repost">Confirmed</span>
+        ) : (
+          <form action={resendAction} className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <span className="text-sm text-muted">Not confirmed yet.</span>
+            {sent ? (
+              <span role="status" className="text-sm font-semibold text-repost">
+                Sent. Check your spam folder too.
+              </span>
+            ) : (
+              <SubmitButton pendingText="Sending…" className="btn-outline">
+                Send a new link
+              </SubmitButton>
+            )}
+          </form>
+        )}
+      </div>
+      <FormMessage state={resend} />
+      {pending ? (
+        <form action={cancelEmailChangeAction} className="rounded-xl bg-surface-2 px-3.5 py-3 text-sm">
+          <p role="status">
+            Open the link we sent to <strong className="break-words">{pending}</strong> to finish changing your address.
+          </p>
+          <button type="submit" className="mt-2 font-semibold text-accent hover:underline">
+            Cancel the change
+          </button>
+        </form>
+      ) : null}
+      <form action={action} className="flex flex-col gap-3">
+        <input type="email" name="email" autoComplete="email" placeholder="New email address" required className="input" aria-label="New email address" />
+        <input type="password" name="password" autoComplete="current-password" placeholder="Your password" required className="input" aria-label="Your password" />
+        <FormMessage state={state} />
+        <div>
+          <SubmitButton pendingText="Sending…" className="btn-outline">
+            Change email
+          </SubmitButton>
+        </div>
+      </form>
+    </div>
   );
 }
 

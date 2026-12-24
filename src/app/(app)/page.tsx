@@ -8,7 +8,7 @@ import { getViewerInfo } from "@/server/auth/viewer";
 import { everyoneFeed, homeFeed } from "@/server/services/feeds";
 import { parseCursor } from "@/lib/ids";
 
-type Props = { searchParams: Promise<{ cursor?: string; welcome?: string; goodbye?: string }> };
+type Props = { searchParams: Promise<{ cursor?: string; welcome?: string; goodbye?: string; confirmed?: string }> };
 
 export default async function HomePage({ searchParams }: Props) {
   const sp = await searchParams;
@@ -55,6 +55,11 @@ export default async function HomePage({ searchParams }: Props) {
             , then say hi.
           </p>
         </div>
+      ) : null}
+      {sp.confirmed && !viewer.confirmEmail ? (
+        <p role="status" className="m-4 rounded-xl bg-repost-soft px-3.5 py-2.5 text-[15px] font-semibold text-repost">
+          Email confirmed. Thanks!
+        </p>
       ) : null}
       {!cursor ? (
         <div className="border-b border-line">

@@ -6,13 +6,14 @@ import { ImagePlus, TriangleAlert, X } from "lucide-react";
 import { createPostAction } from "@/app/actions/posts";
 import { LIMITS } from "@/lib/limits";
 import { Avatar } from "./avatar";
+import { ConfirmEmailPrompt } from "./confirm-email-prompt";
 import { LinkCard, LinkCardLoading } from "./link-card";
 import { useLinkPreview } from "./use-link-preview";
 
 type Attachment = { id: string; file: File; url: string; alt: string };
 
 type Props = {
-  viewer: { username: string; displayName: string; avatarUrl: string | null };
+  viewer: { username: string; displayName: string; avatarUrl: string | null; confirmEmail: string | null };
   replyToId?: string;
   quoteOfId?: string;
   placeholder?: string;
@@ -60,7 +61,11 @@ function CharRing({ count }: { count: number }) {
   );
 }
 
-export function Composer({
+export function Composer(props: Props) {
+  return props.viewer.confirmEmail ? <ConfirmEmailPrompt email={props.viewer.confirmEmail} /> : <ComposerForm {...props} />;
+}
+
+function ComposerForm({
   viewer,
   replyToId,
   quoteOfId,

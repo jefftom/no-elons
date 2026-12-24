@@ -10,7 +10,7 @@ let n = 0;
 export async function makeUser(prefix = "user") {
   n++;
   const username = `${prefix}${n}_${Math.random().toString(36).slice(2, 7)}`.slice(0, 20);
-  return createUser({ username, displayName: `${prefix} ${n}`, email: `${username}@example.com`, password: "a-strong-password" });
+  return createUser({ username, displayName: `${prefix} ${n}`, email: `${username}@example.com`, password: "a-strong-password" }, { emailVerified: true });
 }
 
 /** A tiny real PNG. */

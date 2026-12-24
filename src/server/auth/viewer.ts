@@ -7,6 +7,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import type { ViewerInfo } from "@/components/types";
+import { mustConfirmEmail } from "../services/email-address";
 import { toUserSummary } from "../views";
 import {
   SESSION_COOKIE,
@@ -31,7 +32,7 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
 /** The subset of the viewer that UI components need (safe to pass to client components). */
 export const getViewerInfo = cache(async (): Promise<ViewerInfo | null> => {
   const v = await getViewer();
-  return v ? { ...toUserSummary(v), hideCounts: v.hideCounts } : null;
+  return v ? { ...toUserSummary(v), hideCounts: v.hideCounts, confirmEmail: mustConfirmEmail(v) ? v.email : null } : null;
 });
 
 export async function requireViewer(nextPath?: string): Promise<Viewer> {

@@ -8,4 +8,6 @@ export type ViewerInfo = {
   avatarUrl: string | null;
   role: Role;
   hideCounts: boolean;
+  /** The address they have to confirm before they can post. Null once they can. */
+  confirmEmail: string | null;
 };
