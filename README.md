@@ -61,6 +61,15 @@ A production server checks its settings before it starts, and says what's wrong 
 It also warns you if `SMTP_URL` (outgoing email) or `MEDIA_DIR` (where photos are kept) is missing. With `PUBLIC_URL` on
 `localhost` it skips the strict checks, so you can try the production build on your own computer.
 
+Then decide who can join. Anyone can at first.
+
+1. Sign up for your own account on the site.
+2. Make it an admin, with `DATABASE_URL` set to the live database: `npm run promote -- yourname admin`.
+3. Open `/admin` and choose **Anyone**, **People with an invite** or **Nobody**. It takes effect straight away, and shows up
+   in the public log.
+
+Members can invite five people each at `/invite`. Admins can make links for a whole group.
+
 Point your host's health checks at these:
 
 | Address | Meaning | If it fails |

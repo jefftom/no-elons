@@ -8,7 +8,8 @@ import { AppError } from "@/server/errors";
 import { rateLimit, LIMITS_PER_ACTION } from "@/server/rate-limit";
 import { requestConfirmation } from "@/server/services/email-address";
 import { requestPasswordReset, resetPassword } from "@/server/services/password-reset";
-import { authenticate, createUser } from "@/server/services/users";
+import { signUp } from "@/server/services/signups";
+import { authenticate } from "@/server/services/users";
 import { safeNextPath } from "@/lib/validation";
 import { tellPasswordChanged } from "./password-changed";
 import { guarded, str, type ActionResult } from "./result";
@@ -18,12 +19,15 @@ export async function signupAction(_prev: ActionResult, fd: FormData): Promise<A
     const ip = await clientIp();
     const rl = rateLimit(`signup:${ip}`, LIMITS_PER_ACTION.signup.limit, LIMITS_PER_ACTION.signup.windowMs);
     if (!rl.ok) throw new AppError(`Too many sign-ups from here. Try again in ${Math.ceil(rl.retryAfterSeconds / 60)} min.`, "rate_limited");
-    const user = await createUser({
-      username: str(fd, "username"),
-      displayName: str(fd, "displayName"),
-      email: str(fd, "email"),
-      password: str(fd, "password"),
-    });
+    const user = await signUp(
+      {
+        username: str(fd, "username"),
+        displayName: str(fd, "displayName"),
+        email: str(fd, "email"),
+        password: str(fd, "password"),
+      },
+      str(fd, "invite") || null,
+    );
     await startSession(user.id);
     if (canSendEmail()) after(() => requestConfirmation(user.id).catch(() => {})); // Already logged, and Home offers to send it again.
   });

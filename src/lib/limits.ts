@@ -15,6 +15,9 @@ export const LIMITS = {
   gridPageSize: 30,
   listNameChars: 40,
   listDescriptionChars: 160,
+  invitesPerMember: 5,
+  /** For links made by admins. A member's link is for one person. */
+  peoplePerInvite: 100,
 } as const;
 
 /** Username rules: what we accept at signup. */
@@ -52,6 +55,9 @@ export const RESERVED_USERNAMES = new Set([
   "everyone",
   "hostmaster",
   "info",
+  "invite",
+  "invites",
+  "join",
   "legal",
   "noreply",
   "no_reply",

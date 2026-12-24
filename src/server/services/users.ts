@@ -10,17 +10,28 @@ import { toProfileView, type ProfileView } from "../views";
 
 export type UserRow = typeof users.$inferSelect;
 
-export async function createUser(input: { username: string; displayName: string; email: string; password: string }, options: { createdAt?: Date; emailVerified?: boolean } = {}): Promise<UserRow> {
+export async function createUser(
+  input: { username: string; displayName: string; email: string; password: string },
+  options: {
+    createdAt?: Date;
+    emailVerified?: boolean;
+    /** Decides whether they may join: throws if not, and returns the invite they used, if any. Without it anyone gets in, so pages use `signUp`. */
+    admit?: (tx: Executor) => Promise<string | null>;
+  } = {},
+): Promise<UserRow> {
   const parsed = signupSchema.safeParse(input);
   if (!parsed.success) throw new AppError(firstError(parsed.error));
   const { username, displayName, email, password } = parsed.data;
   const passwordHash = await hashPassword(password);
   try {
-    const [user] = await db
-      .insert(users)
-      .values({ username, displayName, email, passwordHash, createdAt: options.createdAt ?? new Date(), emailVerifiedAt: options.emailVerified ? new Date() : null })
-      .returning();
-    return user;
+    return await db.transaction(async (tx) => {
+      const inviteId = (await options.admit?.(tx)) ?? null;
+      const [user] = await tx
+        .insert(users)
+        .values({ username, displayName, email, passwordHash, inviteId, createdAt: options.createdAt ?? new Date(), emailVerifiedAt: options.emailVerified ? new Date() : null })
+        .returning();
+      return user;
+    });
   } catch (err) {
     if (isUniqueViolation(err, "users_username_uq")) throw new AppError("That username is taken.", "conflict");
     if (isUniqueViolation(err, "users_email_uq")) throw new AppError("There's already an account with that email.", "conflict");

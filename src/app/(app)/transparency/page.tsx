@@ -20,6 +20,7 @@ const ACTION_LABEL: Record<string, string> = {
   dismiss_report: "Report dismissed",
   grant_role: "Staff role given",
   revoke_role: "Staff role removed",
+  change_signups: "Who can join",
 };
 
 const ACTION_STYLE: Record<string, string> = {
@@ -30,6 +31,7 @@ const ACTION_STYLE: Record<string, string> = {
   dismiss_report: "bg-surface-2 text-muted",
   grant_role: "bg-accent-soft text-accent",
   revoke_role: "bg-accent-soft text-accent",
+  change_signups: "bg-accent-soft text-accent",
 };
 
 export default async function TransparencyPage({ searchParams }: { searchParams: Promise<{ cursor?: string }> }) {
@@ -40,7 +42,7 @@ export default async function TransparencyPage({ searchParams }: { searchParams:
       <PageHeader title="Transparency log" subtitle="Every moderation action, in public" />
       <section className="border-b border-line p-4">
         <p className="text-[15px]">
-          “No owner override” only means something if you can check. Every removal, suspension, restoration and dismissed report is listed here the moment it happens, and so is every change to who has moderator powers.
+          “No owner override” only means something if you can check. Every removal, suspension, restoration and dismissed report is listed here the moment it happens, and so is every change to who has moderator powers and who can join.
           We don&apos;t say which moderator took an action (to protect them from harassment), but the action is always here.
         </p>
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">

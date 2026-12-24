@@ -5,11 +5,12 @@ import { useActionState, useState } from "react";
 import { signupAction } from "@/app/actions/auth";
 import { FormMessage, SubmitButton } from "@/components/submit-button";
 
-export function SignupForm() {
+export function SignupForm({ invite }: { invite?: string }) {
   const [state, action] = useActionState(signupAction, { ok: true });
   const [username, setUsername] = useState("");
   return (
     <form action={action} className="mt-6 flex flex-col gap-4">
+      {invite ? <input type="hidden" name="invite" value={invite} /> : null}
       <div>
         <label htmlFor="displayName" className="label">
           Name

@@ -6,12 +6,12 @@
  * rendered publicly at /transparency — that log *is* the product promise
  * "no owner override" made concrete.
  */
-import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
 import { RULE_CODES, rulePriority, URGENT } from "@/lib/rules";
 import { isUuid } from "@/lib/ids";
 import { firstError, reportSchema } from "@/lib/validation";
 import { db } from "../db";
-import { moderationActions, posts, reports, sessions, users } from "../db/schema";
+import { invites, moderationActions, posts, reports, sessions, users } from "../db/schema";
 import { sendEmail, type Email } from "../email";
 import { urgentReportEmail } from "../email/messages";
 import { AppError } from "../errors";
@@ -297,6 +297,8 @@ export async function setRole(username: string, role: keyof typeof ROLE_NAMES): 
     if (!user) throw new AppError(`There's no account called @${username}.`, "not_found");
     if (user.role === role) throw new AppError(`@${user.username} is already ${ROLE_NAMES[role]}.`, "conflict");
     await tx.update(users).set({ role }).where(eq(users.id, user.id));
+    // Only admins can invite a group with one link, so theirs stop working.
+    if (user.role === "admin") await tx.update(invites).set({ maxUses: sql`${invites.uses}` }).where(and(eq(invites.inviterId, user.id), gt(invites.maxUses, 1)));
     const rank = { user: 0, moderator: 1, admin: 2 };
     await tx.insert(moderationActions).values({
       action: rank[role] > rank[user.role] ? "grant_role" : "revoke_role",

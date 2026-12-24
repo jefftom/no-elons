@@ -104,6 +104,7 @@ export function RightRail({ viewer }: { viewer: ViewerInfo | null }) {
         <Link href="/charter#rules" className="hover:underline">Rules</Link>
         <Link href="/transparency" className="hover:underline">Transparency log</Link>
         <Link href="/everyone" className="hover:underline">Everyone</Link>
+        {viewer ? <Link href="/invite" className="hover:underline">Invite people</Link> : null}
         <ShortcutsButton className="hover:underline" />
         <span>© {new Date().getUTCFullYear()} NoElons · not affiliated with any billionaire</span>
       </footer>

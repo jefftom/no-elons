@@ -181,6 +181,8 @@ erDiagram
   users ||--o{ posts : writes
   users ||--o{ sessions : has
   users ||--o{ email_tokens : "was emailed"
+  users ||--o{ invites : makes
+  invites |o--o{ users : "joined with"
   users ||--o{ follows : "follower / followee"
   users ||--o{ blocks : ""
   users ||--o{ mutes : ""
@@ -399,6 +401,10 @@ flowchart LR
   most once per quarter of an hour. The email says nothing about the report itself.
 - `setRole` is the only way to give or take away moderator powers. It's run from the server (`npm run promote`) and
   always appears in the public log.
+- Who can join (`site_settings.signup_mode`: open, invite or closed) is an admin's choice at `/admin`, and changing it
+  goes in the public log too. `signUp` in `services/signups.ts` checks it in the same transaction that creates the
+  account. A failed sign-up doesn't use up an invite, and two people can't share the last place. Moderators can see who
+  invited whom, and a suspended member's invites stop working.
 - Every action, including dismissals, appends to `moderation_actions`. `/transparency` renders it publicly with 30-day
   aggregates by rule. Moderator ids are stored for internal audit but **never** returned by the public query.
 - Removal is reversible (appeals) and distinct from author deletion. Suspension purges sessions immediately, and
