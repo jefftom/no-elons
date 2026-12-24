@@ -12,6 +12,7 @@ The best of old-school Twitter and early Instagram — a chronological timeline,
 
 - **Chronological, always.** Home is the people you follow, newest first. No "For You", no paid reach.
 - **Photos + posts.** Every profile has a Grid tab; there's a global Photos grid; posts take up to 4 photos with alt text.
+- **Links look good and stay private.** Posts show a preview card, fetched by the server so linked sites never see who's reading.
 - **Old-school Twitter energy.** Replies & self-threads, reposts & quotes, hashtags & trends, Lists, the public "Everyone" timeline, pinned posts, RSS.
 - **Receipts.** Edits keep a public history. Every moderation action is published in a **transparency log**.
 - **Nice to read.** Scroll as far as you like and Back keeps your place, new posts wait until you ask, and Home tells you when you're all caught up. Press `?` for keyboard shortcuts.

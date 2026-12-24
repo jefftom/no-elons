@@ -94,7 +94,7 @@ The MVP proves the product works: a chronological Home, the photo Grid, the Char
 | Harassment and filter controls | L | A11y primitives | Reply policies, hidden replies, muted words, notification preferences |
 | Starter packs and `followMany` | L | Invites | Consent-based, public only |
 | Image variants and srcset | L | Storage | What's left of the "Reading experience" row. ✅ Shipped 2026-12-24: infinite scroll that survives Back, a photo viewer, a "N new posts" pill, a real caught-up marker, keyboard shortcuts |
-| Composer | L | Worker, SSRF fetcher | Drafts, client-side resize first. Link previews last |
+| Composer | L | — | Drafts, client-side resize. ✅ Link previews shipped 2026-12-24, with an SSRF-safe fetcher (`src/server/safe-fetch.ts`) that later work can reuse. Showing a linked NoElons post as a quote is a good follow-up |
 | PWA, push and calm digest | L | Worker, email | Ship after there is evidence people engage |
 | Search upgrades | M | — | Operators, indexed alt text, typeahead |
 | Public projections and API v1 | L | — | Start with `src/server/public/` and a contract test |
