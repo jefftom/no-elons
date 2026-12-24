@@ -90,6 +90,8 @@ docs/               product brief, architecture, ADRs
 | --- | --- | --- |
 | `DATABASE_URL` | `postgres://noelons:noelons@localhost:5432/noelons` | |
 | `PUBLIC_URL` | `http://localhost:3000` | Absolute links (RSS, export). `https://…` also turns on `Secure` cookies. |
+| `SMTP_URL` | | Outgoing email, e.g. `smtps://user:password@smtp.example.com`. Any provider works. Without it, development prints emails in the terminal, and production can't reset passwords. Production also needs `PUBLIC_URL`. |
+| `EMAIL_FROM` | `NoElons <no-reply@your-domain>` | Who emails come from. Your provider must allow this address. |
 | `MEDIA_DIR` | `./.data/media` | Where the local storage driver writes images |
 | `MEDIA_PUBLIC_BASE_URL` | `/media` | Point at your CDN/bucket in production |
 | `DATABASE_POOL_MAX` | `10` | Connections per app instance |

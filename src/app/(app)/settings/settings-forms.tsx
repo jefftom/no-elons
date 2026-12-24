@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useState } from "react";
 import { changePasswordAction, deleteAccountAction, updateProfileAction } from "@/app/actions/settings";
 import { Avatar } from "@/components/avatar";
@@ -110,10 +111,13 @@ export function PasswordForm() {
       <input type="password" name="current" autoComplete="current-password" placeholder="Current password" required className="input" aria-label="Current password" />
       <input type="password" name="next" autoComplete="new-password" placeholder="New password (10+ characters)" minLength={10} required className="input" aria-label="New password" />
       <FormMessage state={state} />
-      <div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <SubmitButton pendingText="Updating…" className="btn-outline">
           Change password
         </SubmitButton>
+        <Link href="/forgot" className="text-sm font-semibold text-accent hover:underline">
+          Forgot your current one?
+        </Link>
       </div>
     </form>
   );

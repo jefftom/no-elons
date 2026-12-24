@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { endSession, requireViewer } from "@/server/auth/viewer";
 import { changePassword, deleteAccount, setHideCounts, updateProfile } from "@/server/services/users";
+import { tellPasswordChanged } from "./password-changed";
 import { fileBuffer, guarded, str, type ActionResult } from "./result";
 
 export async function updateProfileAction(_prev: ActionResult, fd: FormData): Promise<ActionResult<{ saved?: boolean }>> {
@@ -39,6 +40,7 @@ export async function changePasswordAction(_prev: ActionResult, fd: FormData): P
   const result = await guarded(async () => {
     const viewer = await requireViewer("/settings");
     await changePassword(viewer.id, { current: str(fd, "current"), next: str(fd, "next") });
+    tellPasswordChanged(viewer);
   });
   if (!result.ok) return result;
   // Changing your password signs out every session, including this one.

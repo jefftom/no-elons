@@ -64,7 +64,7 @@ understandable by one person. That matters for a project whose pitch is that nob
 src/
   app/                     ← Next.js: routing, pages, layouts, server actions (thin)
     (app)/                 ← the three-column app shell + every in-app page
-    (auth)/                ← login / signup
+    (auth)/                ← login / signup / forgot / reset
     actions/               ← "use server" entry points: auth, rate-limit, validate, call a service, refresh
     media/[...key]/        ← serves local media (bypassed by a CDN in production)
   components/              ← UI. Server components by default; client islands for interactivity
@@ -73,6 +73,7 @@ src/
     auth/                  ← password hashing, DB sessions, request-scoped viewer
     services/              ← THE DOMAIN: posts, feeds, hydration, relationships, notifications, moderation, lists, export…
     storage/               ← BlobStorage interface + local driver
+    email/                 ← sendEmail: SMTP, or the terminal in development. Plain-text messages
     media.ts               ← image pipeline (sharp)
     views.ts               ← view models (PostView, UserSummary, …) — the contract between services and UI
   lib/                     ← pure, shared logic: ids, text tokenizer, validation, limits, rules, time
@@ -179,6 +180,7 @@ changed.
 erDiagram
   users ||--o{ posts : writes
   users ||--o{ sessions : has
+  users ||--o{ email_tokens : "was emailed"
   users ||--o{ follows : "follower / followee"
   users ||--o{ blocks : ""
   users ||--o{ mutes : ""
@@ -407,6 +409,8 @@ flowchart LR
 | --- | --- |
 | Credential theft | argon2id (OWASP params: 19 MiB, t=2). Login timing equalised with a dummy hash for unknown users. |
 | Session theft / DB leak | 160-bit random tokens. The DB stores only `sha256(token)`. Cookies are `HttpOnly`, `SameSite=Lax`, and `Secure` when `PUBLIC_URL` is https. 30-day sliding expiry enforced server-side. Password change revokes every session. |
+| Account recovery | `/forgot` gives the same answer, equally fast, whether or not the account exists. Links are 160-bit tokens stored as `sha256`, work once for one hour, and die if the password or address changes. At most three are live per account, and asking again doesn't cancel earlier ones, so a stranger can neither flood an inbox nor lock its owner out. Opening a link doesn't use it up, because mail scanners do that. Links are built from `PUBLIC_URL`, never the `Host` header. |
+| Email | Mail to other machines must be encrypted (`requireTLS`). Production without `SMTP_URL` sends nothing rather than logging live reset links. Messages are plain text, with no tracking, and never include a display name. |
 | CSRF | Mutations are Server Actions (POST-only, with Next's built-in Origin/Host check) or same-site cookies. No state-changing GETs. |
 | XSS | User text is **tokenized and rendered as React text nodes**, never as HTML. Links get `rel="noopener noreferrer nofollow ugc"`. Media is served with `default-src 'none'`. |
 | Open redirects | `?next=` must be a same-origin path (`/x`, not `//x` or `/\x`). |

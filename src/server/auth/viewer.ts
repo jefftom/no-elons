@@ -11,11 +11,11 @@ import { toUserSummary } from "../views";
 import {
   SESSION_COOKIE,
   createSession,
-  generateSessionToken,
   invalidateSessionToken,
   validateSessionToken,
   type SessionUser,
 } from "./session";
+import { generateToken } from "./token";
 
 export type Viewer = SessionUser;
 
@@ -47,7 +47,7 @@ export async function requireModerator(): Promise<Viewer> {
 }
 
 export async function startSession(userId: string) {
-  const token = generateSessionToken();
+  const token = generateToken();
   const userAgent = (await headers()).get("user-agent") ?? "";
   await createSession(token, userId, userAgent);
   const store = await cookies();

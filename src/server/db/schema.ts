@@ -91,6 +91,26 @@ export const sessions = pgTable(
   (t) => [index("sessions_user_idx").on(t.userId)],
 );
 
+export const emailTokenPurpose = pgEnum("email_token_purpose", ["password_reset"]);
+
+/** Links we've emailed that prove someone can read that inbox. */
+export const emailTokens = pgTable(
+  "email_tokens",
+  {
+    /** sha256(token) — the link itself only ever exists in the email. */
+    id: text("id").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    purpose: emailTokenPurpose("purpose").notNull(),
+    /** Where we sent it. If the account's address changes, the link stops working. */
+    email: text("email").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("email_tokens_user_idx").on(t.userId), index("email_tokens_expires_idx").on(t.expiresAt)],
+);
+
 /**
  * What a linked page looked like when we fetched it. Rows are never updated: a
  * later fetch of the same address is a new row, so the card on a post can't
