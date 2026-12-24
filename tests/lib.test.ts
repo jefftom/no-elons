@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { isUuid, parseCursor, uuidv7, uuidv7Timestamp } from "@/lib/ids";
 import { editWindowOpen } from "@/lib/limits";
 import { compactNumber, relativeTime } from "@/lib/time";
@@ -73,6 +73,25 @@ describe("time + numbers", () => {
     expect(relativeTime(new Date("2026-10-02T02:00:00Z"), now)).toBe("10h");
     expect(relativeTime(new Date("2026-03-04T02:00:00Z"), now)).toBe("Mar 4");
     expect(relativeTime(new Date("2024-03-04T02:00:00Z"), now)).toBe("Mar 4, 2024");
+  });
+
+  describe("on the reader's own clock", () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    });
+
+    it("uses the local date, which can be a day (or a year) away from UTC", async () => {
+      vi.stubEnv("TZ", "America/Chicago");
+      vi.resetModules();
+      const time = await import("@/lib/time");
+      const lateEvening = new Date("2026-03-04T02:00:00Z"); // 8 PM on Mar 3 in Chicago
+      expect(time.relativeTime(lateEvening, now, "local")).toBe("Mar 3");
+      expect(time.relativeTime(lateEvening, now, "UTC")).toBe("Mar 4");
+      expect(time.relativeTime(new Date("2026-01-01T03:00:00Z"), now, "local")).toBe("Dec 31, 2025");
+      expect(time.localTimestamp(lateEvening)).toMatch(/^Mar 3, 2026, 8:00\sPM$/);
+      expect(time.fullTimestamp(lateEvening)).toMatch(/^Mar 4, 2026, 2:00\sAM UTC$/);
+    });
   });
 
   it("abbreviates big numbers", () => {

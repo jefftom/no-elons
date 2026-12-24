@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/page-header";
 import { transparencyLog, transparencyStats } from "@/server/services/moderation";
 import { parseCursor } from "@/lib/ids";
 import { ruleTitle } from "@/lib/rules";
-import { fullTimestamp } from "@/lib/time";
+import { FullTime } from "@/components/relative-time";
 
 export const metadata = {
   title: "Transparency log",
@@ -84,9 +84,7 @@ export default async function TransparencyPage({ searchParams }: { searchParams:
                   <span className="font-semibold">@{a.subjectUsername}</span>
                 ) : null}
                 {a.rule ? <span className="text-muted">· {ruleTitle(a.rule)}</span> : null}
-                <time className="ml-auto text-xs text-muted" dateTime={a.createdAt.toISOString()}>
-                  {fullTimestamp(a.createdAt)}
-                </time>
+                <FullTime date={a.createdAt} className="ml-auto text-xs text-muted" />
               </div>
               {a.publicNote ? <p className="mt-1.5 text-[15px]">{a.publicNote}</p> : null}
               {a.postId && a.action === "restore_post" ? (
