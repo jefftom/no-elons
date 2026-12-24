@@ -360,7 +360,9 @@ The first link in a post gets a card: title, description, picture, and the site 
   than posts makes trends far harder to game with one spammy account. The result is cached in-process for 60 seconds;
   at scale this becomes a Redis sorted set or a materialised view refreshed each minute. The rule is printed under the
   widget, because that's the whole algorithm.
-- **Who to follow:** friends-of-friends, falling back to the most-followed accounts. It's deterministic and explainable.
+- **Who to follow:** friends-of-friends, falling back to the most-followed accounts. Staff and people who haven't posted are
+  left out. It's deterministic and explainable. Home shows the same list to members who follow fewer than five people, until
+  they hide it (`FindPeople`).
 
 ---
 

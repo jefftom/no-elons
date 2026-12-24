@@ -4,7 +4,7 @@
  * Blocks are symmetric for visibility (neither side sees the other) and
  * break any follow in both directions. Mutes are one-way and silent.
  */
-import { and, desc, eq, inArray, lt, notInArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, lt, notInArray, or, sql } from "drizzle-orm";
 import { uuidv7 } from "@/lib/ids";
 import { db, type Executor } from "../db";
 import { blocks, follows, mutes, notifications, users } from "../db/schema";
@@ -186,6 +186,9 @@ export async function listConnections(
  * falling back to the most-followed active accounts. Transparent and boring
  * on purpose.
  */
+/** Worth suggesting: active, has posted something, and isn't staff (who'd otherwise top every list). */
+const suggestable = and(isNull(users.suspendedAt), eq(users.role, "user"), gt(users.postCount, 0));
+
 export async function whoToFollow(viewerId: string | null, limit = 3): Promise<Array<UserSummary & { bio: string }>> {
   const hidden = viewerId ? [...(await hiddenAuthorIds(viewerId))] : [];
   const exclude = viewerId ? [viewerId, ...hidden] : [];
@@ -205,7 +208,7 @@ export async function whoToFollow(viewerId: string | null, limit = 3): Promise<A
     `);
     const ids = fof.map((r) => r.id).filter((id) => !exclude.includes(id));
     if (ids.length) {
-      const rows = await db.select().from(users).where(and(inArray(users.id, ids), sql`${users.suspendedAt} is null`));
+      const rows = await db.select().from(users).where(and(inArray(users.id, ids), suggestable));
       candidates = ids.map((id) => rows.find((r) => r.id === id)).filter((r): r is NonNullable<typeof r> => !!r);
     }
   }
@@ -219,7 +222,7 @@ export async function whoToFollow(viewerId: string | null, limit = 3): Promise<A
     const popular = await db
       .select()
       .from(users)
-      .where(and(sql`${users.suspendedAt} is null`, skip.length ? notInArray(users.id, skip) : undefined))
+      .where(and(suggestable, skip.length ? notInArray(users.id, skip) : undefined))
       .orderBy(desc(users.followerCount), desc(users.id))
       .limit(limit);
     candidates = [...candidates, ...popular];
