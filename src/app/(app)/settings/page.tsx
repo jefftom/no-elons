@@ -5,13 +5,15 @@ import { PageHeader } from "@/components/page-header";
 import { setHideCountsAction } from "@/app/actions/settings";
 import { requireViewer } from "@/server/auth/viewer";
 import { toProfileView } from "@/server/views";
-import { DeleteAccountForm, PasswordForm, ProfileForm } from "./settings-forms";
+import { canSendEmail } from "@/server/email";
+import { pendingEmail } from "@/server/services/email-address";
+import { DeleteAccountForm, EmailForm, PasswordForm, ProfileForm } from "./settings-forms";
 
 export const metadata = { title: "Settings" };
 
-function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
+function Section({ id, title, description, children }: { id?: string; title: string; description?: string; children: React.ReactNode }) {
   return (
-    <section className="border-b border-line px-4 py-6">
+    <section id={id} className="scroll-mt-16 border-b border-line px-4 py-6">
       <h2 className="font-display text-xl font-extrabold tracking-tight">{title}</h2>
       {description ? <p className="mt-1 text-sm text-muted">{description}</p> : null}
       <div className="mt-4">{children}</div>
@@ -22,6 +24,7 @@ function Section({ title, description, children }: { title: string; description?
 export default async function SettingsPage() {
   const viewer = await requireViewer("/settings");
   const profile = toProfileView(viewer);
+  const email = { current: viewer.email, confirmed: !!viewer.emailVerifiedAt, pending: await pendingEmail(viewer.id) };
   return (
     <>
       <PageHeader
@@ -77,6 +80,17 @@ export default async function SettingsPage() {
           </a>
           .
         </p>
+      </Section>
+
+      <Section id="email" title="Email" description="Only you can see it. We use it to get you back in if you forget your password.">
+        {canSendEmail() ? (
+          <EmailForm {...email} />
+        ) : (
+          <p className="text-[15px]">
+            <strong>{viewer.email}</strong>
+            <span className="mt-0.5 block text-sm text-muted">This site can&apos;t send email yet, so the address can&apos;t be changed.</span>
+          </p>
+        )}
       </Section>
 
       <Section title="Password" description="Changing it signs you out everywhere.">

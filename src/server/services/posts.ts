@@ -25,6 +25,7 @@ import {
 } from "../db/schema";
 import { AppError } from "../errors";
 import { deleteBlobs, storePostPhoto, type StoredPhoto } from "../media";
+import { mustConfirmEmail } from "./email-address";
 import { notify, unnotify } from "./notify";
 import { isBlockedEitherWay } from "./relationships";
 
@@ -113,6 +114,7 @@ export async function createPost(
 
   const [author] = await db.select().from(users).where(eq(users.id, authorId));
   if (!author || author.suspendedAt) throw new AppError("Your account can't post right now.", "forbidden");
+  if (mustConfirmEmail(author)) throw new AppError("Confirm your email address before posting.", "forbidden");
 
   let parent: PostRow | null = null;
   if (input.replyToId) {

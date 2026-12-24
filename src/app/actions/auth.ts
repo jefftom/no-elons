@@ -6,6 +6,7 @@ import { clientIp, endSession, startSession } from "@/server/auth/viewer";
 import { canSendEmail } from "@/server/email";
 import { AppError } from "@/server/errors";
 import { rateLimit, LIMITS_PER_ACTION } from "@/server/rate-limit";
+import { requestConfirmation } from "@/server/services/email-address";
 import { requestPasswordReset, resetPassword } from "@/server/services/password-reset";
 import { authenticate, createUser } from "@/server/services/users";
 import { safeNextPath } from "@/lib/validation";
@@ -24,6 +25,7 @@ export async function signupAction(_prev: ActionResult, fd: FormData): Promise<A
       password: str(fd, "password"),
     });
     await startSession(user.id);
+    if (canSendEmail()) after(() => requestConfirmation(user.id).catch(() => {})); // Already logged, and Home offers to send it again.
   });
   if (!result.ok) return result;
   redirect("/?welcome=1");

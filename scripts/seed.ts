@@ -79,6 +79,7 @@ async function main() {
     .values({
       username: "noelons",
       email: "team@noelons.example",
+      emailVerifiedAt: new Date(),
       passwordHash: await hashPassword(PASSWORD),
       displayName: "NoElons",
       bio: "The team behind NoElons. Chronological forever. Read the Charter, then go post something.",
@@ -93,7 +94,7 @@ async function main() {
   for (const p of PEOPLE) {
     const user = await createUser(
       { username: p.username, displayName: p.displayName, email: `${p.username}@example.com`, password: PASSWORD },
-      { createdAt: ago(24 * p.joinedDaysAgo) },
+      { createdAt: ago(24 * p.joinedDaysAgo), emailVerified: true },
     );
     const patch: Partial<typeof users.$inferInsert> = { bio: p.bio, location: p.location ?? "", website: p.website ? `https://${p.website}` : "" };
     if (p.role) patch.role = p.role;

@@ -64,7 +64,7 @@ understandable by one person. That matters for a project whose pitch is that nob
 src/
   app/                     ← Next.js: routing, pages, layouts, server actions (thin)
     (app)/                 ← the three-column app shell + every in-app page
-    (auth)/                ← login / signup / forgot / reset
+    (auth)/                ← login / signup / forgot / reset / confirm
     actions/               ← "use server" entry points: auth, rate-limit, validate, call a service, refresh
     media/[...key]/        ← serves local media (bypassed by a CDN in production)
   components/              ← UI. Server components by default; client islands for interactivity
@@ -410,6 +410,7 @@ flowchart LR
 | Credential theft | argon2id (OWASP params: 19 MiB, t=2). Login timing equalised with a dummy hash for unknown users. |
 | Session theft / DB leak | 160-bit random tokens. The DB stores only `sha256(token)`. Cookies are `HttpOnly`, `SameSite=Lax`, and `Secure` when `PUBLIC_URL` is https. 30-day sliding expiry enforced server-side. Password change revokes every session. |
 | Account recovery | `/forgot` gives the same answer, equally fast, whether or not the account exists. Links are 160-bit tokens stored as `sha256`, work once for one hour, and die if the password or address changes. At most three are live per account, and asking again doesn't cancel earlier ones, so a stranger can neither flood an inbox nor lock its owner out. Opening a link doesn't use it up, because mail scanners do that. Links are built from `PUBLIC_URL`, never the `Host` header. |
+| Email addresses | Members confirm their address before posting (`mustConfirmEmail`, enforced in `createPost`). A site that can't send email doesn't ask. Changing address needs the password and happens only when the new inbox confirms it. The old, confirmed address is warned straight away, and resetting the password cancels the change. Confirming takes a button press, because mail scanners open links. |
 | Email | Mail to other machines must be encrypted (`requireTLS`). Production without `SMTP_URL` sends nothing rather than logging live reset links. Messages are plain text, with no tracking, and never include a display name. |
 | CSRF | Mutations are Server Actions (POST-only, with Next's built-in Origin/Host check) or same-site cookies. No state-changing GETs. |
 | XSS | User text is **tokenized and rendered as React text nodes**, never as HTML. Links get `rel="noopener noreferrer nofollow ugc"`. Media is served with `default-src 'none'`. |

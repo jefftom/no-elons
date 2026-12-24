@@ -14,7 +14,7 @@ The MVP proves the product works: a chronological Home, the photo Grid, the Char
    - Still to do: a "remove me from this list" control, and a script that finds username collisions.
 2. **Stand up a private staging site and invite 15-30 testers (S).** Use the existing Dockerfile on one host with managed Postgres (PITR), TLS behind a proxy, Cloudflare Access and `X-Robots-Tag: noindex`. Run migrations only. Before day one, write down the kill, pivot and proceed criteria, for example "≥50% of testers post unprompted in week 3".
 3. **Production runtime minimum (M), done alongside staging.** Add a zod `src/server/env.ts` that fails fast, `src/instrumentation.ts` with error reporting, `global-error.tsx` and `/api/health`. Run node under `tini`/exec so it receives SIGTERM, and set a stable `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` plus `deploymentId`.
-4. **Transactional email (M).** ✅ Password reset shipped 2026-12-24. It sends through any SMTP provider, or prints to the terminal in development. Still needed before launch: pick a provider and set `SMTP_URL`. Verification and email change follow. Only the sending domain waits for brand clearance.
+4. **Transactional email (M).** ✅ Password reset shipped 2026-12-24. It sends through any SMTP provider, or prints to the terminal in development. Still needed before launch: pick a provider and set `SMTP_URL`. ✅ Confirming an address before posting, and changing it, shipped the same day. Only the sending domain waits for brand clearance.
 5. **Founder work that doesn't need code (S, this week, in parallel):**
    - Brief counsel on the mark and launch geography.
    - Use a registered agent and keep your home address off every filing.
@@ -30,7 +30,7 @@ The MVP proves the product works: a chronological Home, the photo Grid, the Char
 - [ ] `/terms`, `/privacy`, `/guidelines` (rendered from `RULES`) and `/legal` exist. A `SiteFooter` appears at every breakpoint. There is a `LICENSE` file, a source link (AGPL §13) and `security.txt`.
 - [ ] Launch geography is decided as a country allowlist (Australia's 16+ law, UK OSA), plus a 13+ age screen. Sexually explicit media is prohibited at launch.
 - [ ] Charter v1.0 is published. The rulebook covers self-harm, violent extremism, public figures and credible threats, synthetic media, automated accounts, civic integrity, copyright and underage users.
-- [ ] Password reset, email verification and verified-only posting are live.
+- [ ] Password reset, email verification and verified-only posting are live. (Built 2026-12-24. Waiting on an email provider.)
 - [ ] `signup_mode` (open, invite, closed) works as the kill switch, and every change to it is logged on `/transparency`.
 - [ ] Staff role changes go through a logged `setRole`, so `promote.ts` can no longer change roles silently.
 - [ ] Media sits in a private bucket behind a CDN, `/media` checks visibility, and purge-on-removal works. PITR is on, and one restore drill has passed inside the cloud account.
@@ -50,7 +50,7 @@ The MVP proves the product works: a chronological Home, the photo Grid, the Char
 | Post-merge fix pack (mostly ✅) | Small bugs that get worse once real accounts exist | S | — | ✅ logout and phone navigation, ✅ `@user@domain` handling, ✅ reserved names, ✅ list block check, ✅ mention cap. Still to do: "remove me from this list", a collision script, and a proper `handle` token for remote accounts once federation lands |
 | Private staging and dogfood | The cheapest test of the core bet. Also the rehearsal target for everything below | S | Fix pack | Infrastructure as described in move 2. An env check in `signupAction` closes signup. Tester agreement, weekly calls |
 | Runtime minimum | Silent dev fallbacks: known DB credentials, cookies without `Secure`, the seed admin | M | — | `env.ts`, instrumentation, health and ready checks, `tini`, pinned images, migrations run under an advisory lock |
-| Transactional email | Account recovery, plus defence against email squatting | M | — | ✅ `src/server/email/`, `email_tokens`, `/forgot` and `/reset/[token]`. Next: email verification and changing your address, both on `email_tokens` |
+| Transactional email | Account recovery, plus defence against email squatting | M | — | ✅ `src/server/email/`, `email_tokens`, `/forgot` and `/reset/[token]`. ✅ `/confirm/[token]`, posting only after confirming, and changing your address. Next: remove accounts that never confirm |
 | Logged `setRole` | Closes the most quotable hole in the "no owner override" claim | S | — | `grant_role` and `revoke_role` actions. `promote.ts` calls `setRole` |
 | Moderation minimum | Today `openReports` sorts by `desc(reports.id)` (`moderation.ts:85`), so CSAM reports sink under spam | S | — | Severity per rule, `reports.priority`, `MOD_PAGER_WEBHOOK_URL`, `docs/MODERATION.md` |
 | Contrast tokens (✅ tokens fixed) | Primary buttons and every link failed AA | S | — | ✅ `globals.css` tokens. Still to do: a `tests/contrast.test.ts` guard so it can't regress |

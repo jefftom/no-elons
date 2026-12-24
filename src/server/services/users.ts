@@ -1,5 +1,5 @@
 /** Accounts and profiles. */
-import { and, eq, or, sql } from "drizzle-orm";
+import { and, eq, ne, or, sql } from "drizzle-orm";
 import { firstError, passwordChangeSchema, profileSchema, signupSchema } from "@/lib/validation";
 import { db, type Executor } from "../db";
 import { emailTokens, postMedia, posts, sessions, users } from "../db/schema";
@@ -10,7 +10,7 @@ import { toProfileView, type ProfileView } from "../views";
 
 export type UserRow = typeof users.$inferSelect;
 
-export async function createUser(input: { username: string; displayName: string; email: string; password: string }, options: { createdAt?: Date } = {}): Promise<UserRow> {
+export async function createUser(input: { username: string; displayName: string; email: string; password: string }, options: { createdAt?: Date; emailVerified?: boolean } = {}): Promise<UserRow> {
   const parsed = signupSchema.safeParse(input);
   if (!parsed.success) throw new AppError(firstError(parsed.error));
   const { username, displayName, email, password } = parsed.data;
@@ -18,7 +18,7 @@ export async function createUser(input: { username: string; displayName: string;
   try {
     const [user] = await db
       .insert(users)
-      .values({ username, displayName, email, passwordHash, createdAt: options.createdAt ?? new Date() })
+      .values({ username, displayName, email, passwordHash, createdAt: options.createdAt ?? new Date(), emailVerifiedAt: options.emailVerified ? new Date() : null })
       .returning();
     return user;
   } catch (err) {
@@ -100,12 +100,11 @@ export async function setHideCounts(userId: string, hideCounts: boolean): Promis
   await db.update(users).set({ hideCounts }).where(eq(users.id, userId));
 }
 
-/** A new password ends every session, and cancels any reset links still in someone's inbox. */
-export async function setPassword(tx: Executor, userId: string, passwordHash: string): Promise<UserRow | null> {
+/** A new password ends every session, and cancels reset links and address changes that whoever knew the old one may have asked for. */
+export async function setPassword(tx: Executor, userId: string, passwordHash: string): Promise<void> {
   const [user] = await tx.update(users).set({ passwordHash }).where(eq(users.id, userId)).returning();
   await tx.delete(sessions).where(eq(sessions.userId, userId));
-  await tx.delete(emailTokens).where(and(eq(emailTokens.userId, userId), eq(emailTokens.purpose, "password_reset")));
-  return user ?? null;
+  if (user) await tx.delete(emailTokens).where(and(eq(emailTokens.userId, userId), or(eq(emailTokens.purpose, "password_reset"), ne(emailTokens.email, user.email))));
 }
 
 export async function changePassword(userId: string, input: { current: string; next: string }): Promise<void> {

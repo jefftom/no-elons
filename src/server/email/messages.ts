@@ -22,6 +22,38 @@ If it wasn't you, ignore this email. Your password hasn't changed.`,
   };
 }
 
+/** For a new member, and for a member moving to a new address. */
+export function confirmAddressEmail({ email, username }: Recipient, token: string): Email {
+  return {
+    to: email,
+    subject: "Confirm your email for NoElons",
+    text: `Hi @${username},
+
+You're using this email address for your NoElons account. Confirm it's yours here:
+
+${link(`/confirm/${token}`)}
+
+The link works for 24 hours.
+
+If you don't have a NoElons account called @${username}, ignore this email and don't open the link.`,
+  };
+}
+
+/** To the old address, while its owner can still stop the change. */
+export function emailChangeRequestedEmail({ email, username }: Recipient): Email {
+  return {
+    to: email,
+    subject: "Your NoElons email address is about to change",
+    text: `Hi @${username},
+
+Someone asked to move your NoElons account to a different email address. It will change once they confirm the new one.
+
+If that was you, there's nothing to do here. If it wasn't, someone knows your password. Reset it now, which also cancels the change:
+
+${link("/forgot")}`,
+  };
+}
+
 export function passwordChangedEmail({ email, username }: Recipient): Email {
   return {
     to: email,

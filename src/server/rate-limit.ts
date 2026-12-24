@@ -37,6 +37,7 @@ export const LIMITS_PER_ACTION = {
   signup: { limit: 5, windowMs: 60 * 60_000 },
   forgotPassword: { limit: 10, windowMs: 60 * 60_000 },
   resetPassword: { limit: 20, windowMs: 60 * 60_000 },
+  confirmEmail: { limit: 5, windowMs: 60 * 60_000 },
   post: { limit: 60, windowMs: 15 * 60_000 },
   linkPreview: { limit: 60, windowMs: 15 * 60_000 },
   interact: { limit: 600, windowMs: 15 * 60_000 },

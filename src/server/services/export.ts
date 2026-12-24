@@ -44,6 +44,7 @@ export async function exportUserData(userId: string, origin: string) {
       username: user.username,
       displayName: user.displayName,
       email: user.email,
+      emailConfirmedAt: user.emailVerifiedAt?.toISOString() ?? null,
       bio: user.bio,
       location: user.location,
       website: user.website,

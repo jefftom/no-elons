@@ -16,6 +16,8 @@ export const usernameSchema = z
   .regex(USERNAME_RE, "Usernames are 3–20 characters: letters, numbers and underscores.")
   .refine((u) => !RESERVED_USERNAMES.has(u), "That username is reserved. (Yes, that one too.)");
 
+export const emailSchema = z.string().trim().toLowerCase().pipe(z.email("That doesn't look like an email address."));
+
 export const newPasswordSchema = z
   .string()
   .min(10, "Use at least 10 characters for your password.")
@@ -24,7 +26,7 @@ export const newPasswordSchema = z
 export const signupSchema = z.object({
   username: usernameSchema,
   displayName: trimmed(LIMITS.displayNameChars, "Display name").min(1, "Tell us what to call you."),
-  email: z.string().trim().toLowerCase().pipe(z.email("That doesn't look like an email address.")),
+  email: emailSchema,
   password: newPasswordSchema,
 });
 
