@@ -1,6 +1,7 @@
 import { getViewerInfo } from "@/server/auth/viewer";
 import { unreadCount } from "@/server/services/notifications";
 import { openReportCount } from "@/server/services/moderation";
+import { Shortcuts } from "../shortcuts";
 import { MobileNav, MobileTopBar } from "./mobile-nav";
 import { RightRail } from "./right-rail";
 import { SideNav } from "./side-nav";
@@ -25,6 +26,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
         <RightRail viewer={viewer} />
       </aside>
       <MobileNav viewer={viewer} unread={unread} />
+      <Shortcuts />
     </div>
   );
 }

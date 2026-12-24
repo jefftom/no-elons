@@ -16,6 +16,8 @@ export default async function EveryonePage({ searchParams }: { searchParams: Pro
       <PageHeader title="Everyone" subtitle="Every new post on NoElons, as it happens" />
       <Feed
         page={page}
+        source={{ feed: "everyone" }}
+        live
         viewer={viewer}
         basePath="/everyone"
         hasCursor={!!cursor}

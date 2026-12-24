@@ -20,6 +20,7 @@ export default async function ProfileLikesPage({ params, searchParams }: Props) 
       <p className="border-b border-line px-4 py-2.5 text-[13px] text-muted">🔒 Only you can see your likes.</p>
       <Feed
         page={page}
+        source={{ feed: "likes" }}
         viewer={viewer}
         basePath={`/@${profile.username}/likes`}
         hasCursor={!!cursor}
