@@ -18,6 +18,7 @@ const live = {
 describe("production settings", () => {
   it("accepts a proper setup, and a trial run on your own computer", () => {
     expect(checkSettings(live)).toEqual({ problems: [], warnings: [] });
+    for (const EMAIL_FROM of ["hi@noelons.example", "NoElons <hi@mail.noelons.example>", ""]) expect(checkSettings({ ...live, EMAIL_FROM }).problems).toEqual([]);
     const trial = checkSettings({ PUBLIC_URL: "http://localhost:3000", DATABASE_URL: "postgres://noelons:noelons@db:5432/noelons" });
     expect(trial.problems).toEqual([]);
     expect(trial.warnings.join()).toMatch(/your own computer/);
@@ -35,6 +36,8 @@ describe("production settings", () => {
     ["the example password", { DATABASE_URL: "postgres://noelons:noelons@db.internal/noelons" }, /example password/],
     ["rate limits switched off", { NOELONS_DISABLE_RATE_LIMIT: "1" }, /only for tests/],
     ["a broken mail server", { SMTP_URL: "smtp.example.com" }, /SMTP_URL isn't valid/],
+    ["a broken sender", { EMAIL_FROM: "NoElons" }, /EMAIL_FROM isn't valid/],
+    ["a sender that only reaches you", { EMAIL_FROM: "NoElons <onboarding@resend.dev>" }, /only delivers to you/],
     ["a broken number", { TRUST_PROXY_HOPS: "two" }, /TRUST_PROXY_HOPS/],
     ["zero connections", { DATABASE_POOL_MAX: "0" }, /DATABASE_POOL_MAX/],
   ])("refuses %s", (_name, change, message) => {

@@ -2,6 +2,8 @@ import { and, isNull, ne } from "drizzle-orm";
 import { verifyPassword } from "./auth/password";
 import { db } from "./db";
 import { users } from "./db/schema";
+import { canSendEmail, checkEmail } from "./email";
+import { explainEmailError } from "./email/explain";
 import { checkSettings, DEMO_PASSWORD, isLocalHost } from "./settings";
 
 /** Moderators and admins anyone could log in as, because they still have the password from the README. */
@@ -30,7 +32,11 @@ export async function checkStartup(): Promise<void> {
     }
   }
   for (const w of warnings) console.warn(`[startup] ${w}`);
-  if (!problems.length) return;
+  if (!problems.length) {
+    // Doesn't hold up the start: the site works without email, but whoever runs it should know.
+    if (canSendEmail()) checkEmail().catch((err) => console.error(`[startup] email isn't working. ${explainEmailError(err)}`));
+    return;
+  }
   console.error(`\nNoElons can't start:\n${problems.map((p) => `  ✗ ${p}`).join("\n")}\n\nSee "Going live" in the README.\n`);
   process.exit(1);
 }

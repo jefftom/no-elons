@@ -68,6 +68,41 @@ Point your host's health checks at these:
 | `/api/health` | The server is running | Restart it. The Docker image checks this one itself. |
 | `/api/ready` | It can reach the database too | Send visitors elsewhere. Restarting won't help. |
 
+### Setting up email
+
+Without email, members can't reset a password and moderators don't hear about urgent reports. Any provider with SMTP
+works. These steps use [Resend](https://resend.com), because it's free for 3,000 emails a month and you can try it before
+you have a domain.
+
+**Try it now, on your own computer**
+
+1. Sign up at Resend and create an API key. "Sending access" is enough.
+2. Put these in `.env`, with your key:
+
+   ```
+   SMTP_URL=smtps://resend:YOUR_API_KEY@smtp.resend.com:465
+   EMAIL_FROM=NoElons <onboarding@resend.dev>
+   ```
+
+3. Send yourself an email. For now it has to be the address you signed up to Resend with:
+
+   ```bash
+   npm run email:test -- you@example.com
+   ```
+
+**Before anyone else joins**
+
+1. In Resend, add a domain you own. They recommend a subdomain, such as `mail.example.com`.
+2. Copy the DNS records it shows you to wherever you manage the domain, and wait until Resend says it's verified. Add a
+   DMARC record too.
+3. Change `EMAIL_FROM` to an address on exactly that domain, such as `NoElons <no-reply@mail.example.com>`.
+4. Set `SMTP_URL` and `EMAIL_FROM` on the server too. It tries the login when it starts, and logs what to fix.
+
+Leave open and click tracking off. The free plan sends at most 100 emails a day, and every signup uses one, so upgrade
+before inviting more people than that in a day.
+
+Treat the API key like a password: anyone who has it can send email as you. `.env` isn't committed.
+
 ## Scripts
 
 | Command | What it does |
@@ -80,6 +115,7 @@ Point your host's health checks at these:
 | `npm run db:migrate` | Apply migrations |
 | `npm run db:seed` | Seed demo data (only into an empty DB) |
 | `npm run db:reset` | Drop everything, migrate, seed (dev only). Refuses a database that isn't on this computer |
+| `npm run email:test -- <address>` | Send one real email with your settings, or say what to fix |
 | `npm run promote -- <user> [role]` | Make someone a `moderator` / `admin` / `user`. Published in the transparency log |
 
 ## Stack

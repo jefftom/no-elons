@@ -1,7 +1,7 @@
 import { createServer, type Socket } from "node:net";
 
-/** A mail server just real enough to accept a message and remember it. */
-export async function startSmtp(host = "127.0.0.1") {
+/** A mail server just real enough to accept a message and remember it. `answer` can refuse a command, or say it wants a login. */
+export async function startSmtp(host = "127.0.0.1", answer: (line: string) => string | undefined = () => undefined) {
   const received: Array<{ to: string[]; data: string }> = [];
   const sockets = new Set<Socket>();
   const server = createServer((socket) => {
@@ -15,12 +15,16 @@ export async function startSmtp(host = "127.0.0.1") {
       for (let end; (end = buffer.indexOf("\r\n")) >= 0; buffer = buffer.slice(end + 2)) {
         const line = buffer.slice(0, end);
         if (data !== null) {
-          if (line === ".") {
+          if (line === "." && answer(line)) {
+            data = null;
+            socket.write(`${answer(line)}\r\n`);
+          } else if (line === ".") {
             received.push({ to, data });
             [to, data] = [[], null];
             socket.write("250 OK\r\n");
           } else data += `${line}\n`;
-        } else if (/^DATA/i.test(line)) {
+        } else if (answer(line)) socket.write(`${answer(line)}\r\n`);
+        else if (/^DATA/i.test(line)) {
           data = "";
           socket.write("354 go on\r\n");
         } else if (/^QUIT/i.test(line)) socket.end("221 bye\r\n");
