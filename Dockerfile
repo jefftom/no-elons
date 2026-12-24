@@ -36,4 +36,7 @@ COPY --from=deps /app/node_modules/postgres ./node_modules/postgres
 USER app
 EXPOSE 3000
 VOLUME ["/data/media"]
-CMD ["sh", "-c", "node scripts/migrate.mjs && node server.js"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s \
+  CMD ["node", "-e", "fetch(`http://127.0.0.1:${process.env.PORT}/api/health`).then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+# `exec` makes the server the main process, so it hears "stop" and finishes the requests it has.
+CMD ["sh", "-c", "node scripts/migrate.mjs && exec node server.js"]

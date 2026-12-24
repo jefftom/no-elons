@@ -20,9 +20,11 @@ import { createUser } from "../src/server/services/users";
 import { dismissReport, removePost, reportContent, suspendUser } from "../src/server/services/moderation";
 import { addListMember, createList } from "../src/server/services/lists";
 import { firstLink } from "../src/lib/links";
+import { DEMO_PASSWORD } from "../src/server/settings";
+import { requireLocalDatabase } from "./local-only";
 import { avatarArt, render, rng, SCENES, type SceneName } from "./art";
 
-const PASSWORD = process.env.SEED_PASSWORD ?? "noelons-demo";
+const PASSWORD = process.env.SEED_PASSWORD ?? DEMO_PASSWORD;
 const HOUR = 3_600_000;
 const now = Date.now();
 const ago = (hours: number) => new Date(now - hours * HOUR);
@@ -65,6 +67,7 @@ async function main() {
     process.exitCode = 1;
     return;
   }
+  if (process.env.SEED_ALLOW_PRODUCTION !== "1") requireLocalDatabase(sql.options.host, "add demo accounts");
   const [existing] = await db.select({ id: users.id }).from(users).limit(1);
   if (existing) {
     console.log("Database already has users — skipping seed. Run `npm run db:reset` to start fresh.");
