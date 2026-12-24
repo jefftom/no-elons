@@ -7,24 +7,13 @@ import { PostCard, Tombstone } from "@/components/post-card";
 import { getViewerInfo } from "@/server/auth/viewer";
 import { getPost, getThread, resolveRepost } from "@/server/services/feeds";
 import { isUuid, parseCursor } from "@/lib/ids";
+import { postCard } from "@/lib/share";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ cursor?: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
-  if (!isUuid(id)) return {};
-  const post = await getPost(id, null);
-  if (!post || post.state !== "ok") return { title: "Post" };
-  const text = post.contentWarning ? `CW: ${post.contentWarning}` : post.body.slice(0, 160);
-  return {
-    title: `${post.author.displayName}: “${text.slice(0, 60)}${text.length > 60 ? "…" : ""}”`,
-    description: text,
-    openGraph: {
-      title: `${post.author.displayName} (@${post.author.username})`,
-      description: text,
-      images: !post.contentWarning && post.media[0] ? [{ url: post.media[0].url, alt: post.media[0].alt }] : undefined,
-    },
-  };
+  return postCard(isUuid(id) ? await getPost(id, null) : null);
 }
 
 export default async function PostPage({ params, searchParams }: Props) {

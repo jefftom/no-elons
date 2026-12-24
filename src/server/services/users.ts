@@ -57,13 +57,21 @@ export async function getUserById(id: string): Promise<UserRow | null> {
   return user ?? null;
 }
 
-export async function getProfile(username: string): Promise<ProfileView | null> {
+/**
+ * A suspended account comes back without anything its owner wrote or uploaded,
+ * since that may be what broke the rules. Moderators need to see it, so they
+ * ask for it with `showSuspended`.
+ */
+export async function getProfile(username: string, { showSuspended = false } = {}): Promise<ProfileView | null> {
   const [user] = await db
     .select()
     .from(users)
     .where(eq(users.username, username.toLowerCase()))
     .limit(1);
-  return user ? toProfileView(user) : null;
+  if (!user) return null;
+  const profile = toProfileView(user);
+  if (!profile.suspended || showSuspended) return profile;
+  return { ...profile, displayName: profile.username, avatarUrl: null, bannerUrl: null, bio: "", location: "", website: "" };
 }
 
 export async function updateProfile(

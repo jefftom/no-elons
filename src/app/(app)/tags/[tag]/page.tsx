@@ -6,12 +6,13 @@ import { getViewerInfo } from "@/server/auth/viewer";
 import { hashtagFeed } from "@/server/services/feeds";
 import { MAX_TAG_CHARS } from "@/lib/feed-source";
 import { parseCursor } from "@/lib/ids";
+import { shareCard } from "@/lib/share";
 
 type Props = { params: Promise<{ tag: string }>; searchParams: Promise<{ cursor?: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { tag } = await params;
-  return { title: `#${decodeURIComponent(tag)}` };
+  const tag = decodeURIComponent((await params).tag).toLowerCase().slice(0, MAX_TAG_CHARS);
+  return shareCard({ title: `#${tag}`, description: `Every post tagged #${tag}, newest first.`, path: `/tags/${encodeURIComponent(tag)}` });
 }
 
 export default async function TagPage({ params, searchParams }: Props) {

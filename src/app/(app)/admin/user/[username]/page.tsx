@@ -11,7 +11,7 @@ export const metadata = { title: "Moderate account" };
 
 export default async function ModerateUserPage({ params }: { params: Promise<{ username: string }> }) {
   await requireModerator();
-  const profile = await getProfile(decodeURIComponent((await params).username));
+  const profile = await getProfile(decodeURIComponent((await params).username), { showSuspended: true });
   if (!profile) notFound();
   return (
     <>

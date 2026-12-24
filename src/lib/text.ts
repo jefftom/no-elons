@@ -91,12 +91,20 @@ export function extractMentions(body: string): string[] {
   return [...names].slice(0, 10);
 }
 
-/** Length as people perceive it: grapheme clusters (an emoji counts once). */
+/** Splits text into characters as people see them, so an emoji stays in one piece. */
+export function characters(text: string): string[] {
+  return Array.from(new Intl.Segmenter("en", { granularity: "grapheme" }).segment(text), (s) => s.segment);
+}
+
+/** Length as people perceive it (an emoji counts once). */
 export function charCount(text: string): number {
-  const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-  let n = 0;
-  for (const _ of segmenter.segment(text)) n++;
-  return n;
+  return characters(text).length;
+}
+
+/** One line of at most `max` characters, ending in "…" if something was left out. */
+export function shorten(text: string, max: number): string {
+  const all = characters(text.replace(/\s+/g, " ").trim());
+  return all.length > max ? `${all.slice(0, max - 1).join("").trimEnd()}…` : all.join("");
 }
 
 /** Normalise user-entered text: unify newlines, trim, collapse 3+ blank lines. */

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { SITE_IMAGE } from "@/lib/share";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -10,7 +11,8 @@ export const metadata: Metadata = {
     "Photos and quick posts in a chronological timeline. No billionaire's thumb on the scale, no paid reach, public moderation log, and your data leaves with you.",
   applicationName: "NoElons",
   metadataBase: new URL(process.env.PUBLIC_URL ?? "http://localhost:3000"),
-  openGraph: { siteName: "NoElons", type: "website" },
+  openGraph: { siteName: "NoElons", type: "website", images: [SITE_IMAGE] },
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = {

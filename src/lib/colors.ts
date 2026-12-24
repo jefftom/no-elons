@@ -1,3 +1,5 @@
+import { characters } from "./text";
+
 /** Deterministic, pleasant colours for avatar/banner fallbacks. */
 
 const PALETTE = [
@@ -32,7 +34,8 @@ export function bannerGradient(seed: string): string {
 }
 
 export function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  const letters = parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : (parts[0] ?? "?").slice(0, 2);
-  return letters.toUpperCase();
+  const words = name.split(/\s+/).map((w) => characters(w).filter((c) => /[\p{L}\p{N}]/u.test(c))).filter((w) => w.length);
+  // A name made only of emoji gets its first one.
+  if (!words.length) return characters(name.trim())[0] ?? "?";
+  return (words.length > 1 ? words[0][0] + words.at(-1)![0] : words[0].slice(0, 2).join("")).toUpperCase();
 }

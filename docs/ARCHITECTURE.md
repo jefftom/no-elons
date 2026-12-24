@@ -402,7 +402,8 @@ flowchart LR
 - Every action, including dismissals, appends to `moderation_actions`. `/transparency` renders it publicly with 30-day
   aggregates by rule. Moderator ids are stored for internal audit but **never** returned by the public query.
 - Removal is reversible (appeals) and distinct from author deletion. Suspension purges sessions immediately, and
-  hydration hides the suspended author's content everywhere.
+  hydration hides the suspended author's content everywhere. `getProfile` leaves out everything they wrote or uploaded on
+  their profile too, so the page and its link preview (`lib/share.ts`) can't show it. Moderators ask for it by name.
 - Moderators can't suspend admins, and only admins can suspend moderators.
 - **Roadmap:** an appeals flow, community-elected moderators with term limits, published rule-change proposals with a
   30-day comment period (the Charter process), and composable moderation (subscribe to third-party labelers, as Bluesky
