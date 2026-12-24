@@ -1,5 +1,6 @@
 import { profileFeed } from "@/server/services/feeds";
 import { getProfile } from "@/server/services/users";
+import { shorten } from "@/lib/text";
 
 /** Every profile has an RSS feed. Your audience shouldn't be locked in either. */
 function escapeXml(s: string): string {
@@ -23,7 +24,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ usernam
         : post.media.map((m) => `<p><img src="${escapeXml(new URL(m.url, origin).toString())}" alt="${escapeXml(m.alt)}"/></p>`).join("");
       const html = `<p>${escapeXml(text).replace(/\n/g, "<br/>")}</p>${images}`;
       return `<item>
-  <title>${escapeXml(text.slice(0, 80) || "Photo")}</title>
+  <title>${escapeXml(shorten(text, 80) || "Photo")}</title>
   <link>${link}</link>
   <guid isPermaLink="true">${link}</guid>
   <pubDate>${post.createdAt.toUTCString()}</pubDate>

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { PostView, ProfileView } from "@/server/views";
+import { shorten } from "./text";
 
 /** What other sites and chat apps show when someone shares a link to us. */
 type Card = {
@@ -32,14 +33,6 @@ export function shareCard({ title, heading = title, description, path, image, wi
     },
     twitter: { card: wide || !image ? "summary_large_image" : "summary" },
   };
-}
-
-const letters = new Intl.Segmenter("en", { granularity: "grapheme" });
-
-/** Cuts long text without splitting an emoji in half. */
-function shorten(text: string, max: number): string {
-  const all = Array.from(letters.segment(text.replace(/\s+/g, " ").trim()), (s) => s.segment);
-  return all.length > max ? `${all.slice(0, max - 1).join("").trimEnd()}…` : all.join("");
 }
 
 function picture(u: { avatarUrl: string | null; displayName: string }): Card["image"] {

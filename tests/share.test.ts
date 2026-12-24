@@ -7,6 +7,7 @@ import { suspendUser } from "@/server/services/moderation";
 import { createPost } from "@/server/services/posts";
 import { getProfile } from "@/server/services/users";
 import type { PostView, ProfileView } from "@/server/views";
+import { initials } from "@/lib/colors";
 import { postCard, profileCard, SITE_IMAGE } from "@/lib/share";
 import { dbAvailable, makeUser, truncateAll } from "./helpers";
 
@@ -54,6 +55,22 @@ describe("share cards", () => {
     expect(profileCard(profile).description).toBe("Maya is on NoElons.");
     expect(image(profileCard({ ...profile, avatarUrl: null }))).toBe(SITE_IMAGE.url);
   });
+});
+
+describe("initials", () => {
+  it.each([
+    ["Maya Okafor", "MO"],
+    ["maya", "MA"],
+    ["Ana de la Cruz", "AC"],
+    ["Crypto Gains 🚀🚀🚀", "CG"],
+    ["🌈 Sam", "SA"],
+    ["👩‍🚀🚀", "👩‍🚀"],
+    ["Émile Zola", "ÉZ"],
+    ["李 小龙", "李小"],
+    ["(she) Kim", "SK"],
+    ["7", "7"],
+    ["", "?"],
+  ])("%s", (name, expected) => expect(initials(name)).toBe(expected));
 });
 
 describe.skipIf(!dbAvailable())("a suspended account", () => {
