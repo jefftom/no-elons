@@ -1,9 +1,8 @@
 /** Accounts and profiles. */
-import { eq, or, sql } from "drizzle-orm";
+import { and, eq, or, sql } from "drizzle-orm";
 import { firstError, passwordChangeSchema, profileSchema, signupSchema } from "@/lib/validation";
-import { db } from "../db";
-import { postMedia, posts, users } from "../db/schema";
-import { invalidateAllSessions } from "../auth/session";
+import { db, type Executor } from "../db";
+import { emailTokens, postMedia, posts, sessions, users } from "../db/schema";
 import { dummyPasswordHash, hashPassword, verifyPassword } from "../auth/password";
 import { AppError, isUniqueViolation } from "../errors";
 import { deleteBlobs, storeAvatar, storeBanner } from "../media";
@@ -29,14 +28,20 @@ export async function createUser(input: { username: string; displayName: string;
   }
 }
 
-/** Username-or-email + password. Constant-ish time whether or not the account exists. */
-export async function authenticate(identifier: string, password: string): Promise<UserRow | null> {
+/** Finds an account by username or email. */
+export async function findByIdentifier(identifier: string): Promise<UserRow | null> {
   const id = identifier.trim().toLowerCase().replace(/^@/, "");
   const [user] = await db
     .select()
     .from(users)
     .where(or(eq(users.username, id), eq(users.email, id)))
     .limit(1);
+  return user ?? null;
+}
+
+/** Username-or-email + password. Constant-ish time whether or not the account exists. */
+export async function authenticate(identifier: string, password: string): Promise<UserRow | null> {
+  const user = await findByIdentifier(identifier);
   if (!user) {
     await verifyPassword(await dummyPasswordHash(), password);
     return null;
@@ -95,6 +100,14 @@ export async function setHideCounts(userId: string, hideCounts: boolean): Promis
   await db.update(users).set({ hideCounts }).where(eq(users.id, userId));
 }
 
+/** A new password ends every session, and cancels any reset links still in someone's inbox. */
+export async function setPassword(tx: Executor, userId: string, passwordHash: string): Promise<UserRow | null> {
+  const [user] = await tx.update(users).set({ passwordHash }).where(eq(users.id, userId)).returning();
+  await tx.delete(sessions).where(eq(sessions.userId, userId));
+  await tx.delete(emailTokens).where(and(eq(emailTokens.userId, userId), eq(emailTokens.purpose, "password_reset")));
+  return user ?? null;
+}
+
 export async function changePassword(userId: string, input: { current: string; next: string }): Promise<void> {
   const parsed = passwordChangeSchema.safeParse(input);
   if (!parsed.success) throw new AppError(firstError(parsed.error));
@@ -102,8 +115,8 @@ export async function changePassword(userId: string, input: { current: string; n
   if (!user || !(await verifyPassword(user.passwordHash, parsed.data.current))) {
     throw new AppError("Your current password isn't right.", "forbidden");
   }
-  await db.update(users).set({ passwordHash: await hashPassword(parsed.data.next) }).where(eq(users.id, userId));
-  await invalidateAllSessions(userId);
+  const passwordHash = await hashPassword(parsed.data.next);
+  await db.transaction((tx) => setPassword(tx, userId, passwordHash));
 }
 
 /**

@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db } from "@/server/db";
 import { sessions, users } from "@/server/db/schema";
-import { createSession, generateSessionToken, validateSessionToken } from "@/server/auth/session";
+import { createSession, validateSessionToken } from "@/server/auth/session";
+import { generateToken } from "@/server/auth/token";
 import { everyoneFeed, getPost } from "@/server/services/feeds";
 import {
   dismissReport,
@@ -64,7 +65,7 @@ describe.skipIf(!dbAvailable())("moderation", () => {
     const mod = await makeMod();
     const bad = await makeUser();
     await createPost(bad.id, { body: "spam spam spam" });
-    const token = generateSessionToken();
+    const token = generateToken();
     await createSession(token, bad.id);
 
     await suspendUser(mod.id, bad.id, "spam", "Bot.");

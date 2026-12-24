@@ -1,11 +1,15 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { clientIp, endSession, startSession } from "@/server/auth/viewer";
+import { canSendEmail } from "@/server/email";
 import { AppError } from "@/server/errors";
 import { rateLimit, LIMITS_PER_ACTION } from "@/server/rate-limit";
+import { requestPasswordReset, resetPassword } from "@/server/services/password-reset";
 import { authenticate, createUser } from "@/server/services/users";
 import { safeNextPath } from "@/lib/validation";
+import { tellPasswordChanged } from "./password-changed";
 import { guarded, str, type ActionResult } from "./result";
 
 export async function signupAction(_prev: ActionResult, fd: FormData): Promise<ActionResult> {
@@ -41,6 +45,34 @@ export async function loginAction(_prev: ActionResult, fd: FormData): Promise<Ac
   });
   if (!result.ok) return result;
   redirect(safeNextPath(str(fd, "next")));
+}
+
+export async function forgotPasswordAction(_prev: ActionResult, fd: FormData): Promise<ActionResult<{ sent?: boolean }>> {
+  return guarded(async () => {
+    const identifier = str(fd, "identifier").trim();
+    if (!identifier) throw new AppError("Enter your username or email.");
+    if (!canSendEmail()) throw new AppError("This site can't send email yet, so it can't reset passwords.");
+    const { limit, windowMs } = LIMITS_PER_ACTION.forgotPassword;
+    const rl = rateLimit(`forgot:${await clientIp()}`, limit, windowMs);
+    if (!rl.ok) throw new AppError(`Too many requests. Try again in ${Math.ceil(rl.retryAfterSeconds / 60)} min.`, "rate_limited");
+    // After the response, so neither the answer nor how long it takes shows whether the account exists.
+    after(() => requestPasswordReset(identifier).catch((err) => console.error("[password reset] couldn't send the link:", (err as Error).message)));
+    return { sent: true };
+  });
+}
+
+export async function resetPasswordAction(_prev: ActionResult, fd: FormData): Promise<ActionResult> {
+  const result = await guarded(async () => {
+    const { limit, windowMs } = LIMITS_PER_ACTION.resetPassword;
+    const rl = rateLimit(`reset:${await clientIp()}`, limit, windowMs);
+    if (!rl.ok) throw new AppError(`Too many attempts. Try again in ${Math.ceil(rl.retryAfterSeconds / 60)} min.`, "rate_limited");
+    const user = await resetPassword(str(fd, "token"), str(fd, "password"));
+    tellPasswordChanged(user);
+    // If this browser was signed in, to this account or another, start clean.
+    await endSession();
+  });
+  if (!result.ok) return result;
+  redirect("/login?changed=1");
 }
 
 export async function logoutAction(): Promise<void> {

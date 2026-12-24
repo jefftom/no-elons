@@ -16,14 +16,16 @@ export const usernameSchema = z
   .regex(USERNAME_RE, "Usernames are 3–20 characters: letters, numbers and underscores.")
   .refine((u) => !RESERVED_USERNAMES.has(u), "That username is reserved. (Yes, that one too.)");
 
+export const newPasswordSchema = z
+  .string()
+  .min(10, "Use at least 10 characters for your password.")
+  .max(200, "That password is too long.");
+
 export const signupSchema = z.object({
   username: usernameSchema,
   displayName: trimmed(LIMITS.displayNameChars, "Display name").min(1, "Tell us what to call you."),
   email: z.string().trim().toLowerCase().pipe(z.email("That doesn't look like an email address.")),
-  password: z
-    .string()
-    .min(10, "Use at least 10 characters for your password.")
-    .max(200, "That password is too long."),
+  password: newPasswordSchema,
 });
 
 export const loginSchema = z.object({
@@ -82,7 +84,7 @@ export const listSchema = z.object({
 
 export const passwordChangeSchema = z.object({
   current: z.string().min(1, "Enter your current password."),
-  next: signupSchema.shape.password,
+  next: newPasswordSchema,
 });
 
 /** First human-readable message from a failed parse. */

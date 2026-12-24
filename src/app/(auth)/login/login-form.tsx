@@ -21,6 +21,9 @@ export function LoginForm({ next }: { next: string }) {
           Password
         </label>
         <input id="password" name="password" type="password" autoComplete="current-password" required className="input" />
+        <Link href="/forgot" className="mt-2 inline-block text-sm font-semibold text-accent hover:underline">
+          Forgot your password?
+        </Link>
       </div>
       <FormMessage state={state} />
       <SubmitButton pendingText="Logging in…" className="btn-primary h-11 text-[15px]">
