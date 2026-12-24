@@ -62,7 +62,7 @@ docker compose --profile full up --build    # app on :3000, migrations run on bo
 | `npm run db:migrate` | Apply migrations |
 | `npm run db:seed` | Seed demo data (only into an empty DB) |
 | `npm run db:reset` | Drop everything, migrate, seed (dev only) |
-| `npm run promote -- <user> [role]` | Make someone a `moderator` / `admin` / `user` |
+| `npm run promote -- <user> [role]` | Make someone a `moderator` / `admin` / `user`. Published in the transparency log |
 
 ## Stack
 

@@ -6,11 +6,14 @@
  * rendered publicly at /transparency — that log *is* the product promise
  * "no owner override" made concrete.
  */
-import { and, count, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
-import { RULE_CODES } from "@/lib/rules";
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
+import { RULE_CODES, rulePriority, URGENT } from "@/lib/rules";
+import { isUuid } from "@/lib/ids";
 import { firstError, reportSchema } from "@/lib/validation";
 import { db } from "../db";
 import { moderationActions, posts, reports, sessions, users } from "../db/schema";
+import { sendEmail, type Email } from "../email";
+import { urgentReportEmail } from "../email/messages";
 import { AppError } from "../errors";
 import { toUserSummary, type PostView, type UserSummary } from "../views";
 import { hydratePosts } from "./hydration";
@@ -29,7 +32,7 @@ export async function reportContent(
   reporterId: string,
   target: { postId?: string | null; userId?: string | null },
   input: { rule: string; details: string },
-): Promise<void> {
+): Promise<{ urgent: boolean }> {
   const parsed = reportSchema.safeParse(input);
   if (!parsed.success) throw new AppError(firstError(parsed.error));
 
@@ -60,13 +63,35 @@ export async function reportContent(
     postId,
     subjectUserId,
     rule: parsed.data.rule,
+    priority: rulePriority(parsed.data.rule),
     details: parsed.data.details,
   });
+  return { urgent: rulePriority(parsed.data.rule) === URGENT };
+}
+
+const ALERT_WINDOW_MS = 15 * 60_000;
+
+/**
+ * Emails the moderators about an urgent report. Only the first in each quarter
+ * of an hour does, so false reports can't bury their inboxes. The windows are
+ * fixed, so a steady stream of them can't keep a real one quiet for longer.
+ */
+export async function alertModerators({ send = sendEmail, now = new Date() }: { send?: (email: Email) => Promise<void>; now?: Date } = {}): Promise<void> {
+  const windowStart = new Date(Math.floor(now.getTime() / ALERT_WINDOW_MS) * ALERT_WINDOW_MS);
+  const [{ n }] = await db.select({ n: count() }).from(reports).where(and(eq(reports.priority, URGENT), gte(reports.createdAt, windowStart)));
+  if (n !== 1) return;
+  const staff = await db
+    .select({ email: users.email, username: users.username })
+    .from(users)
+    .where(and(ne(users.role, "user"), isNull(users.suspendedAt), isNotNull(users.emailVerifiedAt)));
+  const results = await Promise.allSettled(staff.map((s) => send(urgentReportEmail(s))));
+  for (const r of results) if (r.status === "rejected") console.error("[urgent report] couldn't email a moderator:", (r.reason as Error).message);
 }
 
 export type ReportView = {
   id: string;
   rule: string;
+  urgent: boolean;
   details: string;
   createdAt: Date;
   reporter: UserSummary | null;
@@ -76,13 +101,21 @@ export type ReportView = {
   sameTargetCount: number;
 };
 
+/** Where a page of the queue ends: "<priority>.<report id>". */
+export function parseQueueCursor(value: unknown): { priority: number; id: string } | null {
+  const [priority, id] = typeof value === "string" ? value.split(".") : [];
+  return /^[1-3]$/.test(priority ?? "") && isUuid(id) ? { priority: Number(priority), id } : null;
+}
+
+/** Most urgent first, then whoever has waited longest. */
 export async function openReports(moderatorId: string, cursor: string | null, limit = 30): Promise<{ items: ReportView[]; nextCursor: string | null }> {
   await requireModeratorRow(moderatorId);
+  const after = parseQueueCursor(cursor);
   const rows = await db
     .select()
     .from(reports)
-    .where(and(eq(reports.status, "open"), cursor ? lt(reports.id, cursor) : undefined))
-    .orderBy(desc(reports.id))
+    .where(and(eq(reports.status, "open"), after ? sql`(${reports.priority}, ${reports.id}) > (${after.priority}, ${after.id}::uuid)` : undefined))
+    .orderBy(asc(reports.priority), asc(reports.id))
     .limit(limit + 1);
   const slice = rows.slice(0, limit);
   const userIds = [...new Set(slice.flatMap((r) => [r.subjectUserId, r.reporterId]).filter((x): x is string => !!x))];
@@ -110,6 +143,7 @@ export async function openReports(moderatorId: string, cursor: string | null, li
     items.push({
       id: r.id,
       rule: r.rule,
+      urgent: r.priority === URGENT,
       details: r.details,
       createdAt: r.createdAt,
       reporter: reporter ? toUserSummary(reporter) : null,
@@ -118,7 +152,8 @@ export async function openReports(moderatorId: string, cursor: string | null, li
       sameTargetCount: countFor(r),
     });
   }
-  return { items, nextCursor: rows.length > limit ? slice[slice.length - 1].id : null };
+  const last = slice.at(-1);
+  return { items, nextCursor: rows.length > limit && last ? `${last.priority}.${last.id}` : null };
 }
 
 export async function openReportCount(): Promise<number> {
@@ -246,6 +281,28 @@ export async function dismissReport(moderatorId: string, reportId: string): Prom
       action: "dismiss_report",
       subjectUsername: "",
       rule: report.rule,
+    });
+  });
+}
+
+const ROLE_NAMES = { user: "a member", moderator: "a moderator", admin: "an admin" } as const;
+
+/**
+ * The only way to change who has moderator powers, and it always shows up in
+ * the public log. There's no screen for it: it takes access to the server.
+ */
+export async function setRole(username: string, role: keyof typeof ROLE_NAMES): Promise<void> {
+  await db.transaction(async (tx) => {
+    const [user] = await tx.select().from(users).where(eq(users.username, username.toLowerCase())).for("no key update");
+    if (!user) throw new AppError(`There's no account called @${username}.`, "not_found");
+    if (user.role === role) throw new AppError(`@${user.username} is already ${ROLE_NAMES[role]}.`, "conflict");
+    await tx.update(users).set({ role }).where(eq(users.id, user.id));
+    const rank = { user: 0, moderator: 1, admin: 2 };
+    await tx.insert(moderationActions).values({
+      action: rank[role] > rank[user.role] ? "grant_role" : "revoke_role",
+      subjectUserId: user.id,
+      subjectUsername: user.username,
+      publicNote: `Went from ${ROLE_NAMES[user.role]} to ${ROLE_NAMES[role]}.`,
     });
   });
 }

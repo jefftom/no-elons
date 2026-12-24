@@ -7,7 +7,6 @@ import { QuoteCard } from "@/components/post-card";
 import { RelativeTime } from "@/components/relative-time";
 import { requireModerator } from "@/server/auth/viewer";
 import { openReports } from "@/server/services/moderation";
-import { parseCursor } from "@/lib/ids";
 import { ruleTitle } from "@/lib/rules";
 import { DismissForm, RemovePostForm, SuspendForm } from "./mod-forms";
 
@@ -15,11 +14,11 @@ export const metadata = { title: "Moderation" };
 
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ cursor?: string }> }) {
   const mod = await requireModerator();
-  const cursor = parseCursor((await searchParams).cursor);
+  const cursor = (await searchParams).cursor ?? null;
   const { items, nextCursor } = await openReports(mod.id, cursor);
   return (
     <>
-      <PageHeader title="Moderation queue" subtitle="Every action you take here is published in the transparency log" />
+      <PageHeader title="Moderation queue" subtitle="Most urgent first, then longest waiting. Everything you do here is published" />
       {!items.length ? (
         <EmptyState title="Queue's clear" icon={<ShieldCheck />}>
           No open reports. Go touch grass. 🌱
@@ -29,6 +28,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           {items.map((r) => (
             <li key={r.id} className="px-4 py-4">
               <div className="flex flex-wrap items-center gap-2 text-sm">
+                {r.urgent ? <span className="rounded-full bg-danger px-2 py-0.5 font-bold text-white">Urgent</span> : null}
                 <span className="rounded-full bg-danger/10 px-2 py-0.5 font-bold text-danger">{ruleTitle(r.rule)}</span>
                 {r.sameTargetCount > 1 ? <span className="rounded-full bg-surface-2 px-2 py-0.5 font-semibold">{r.sameTargetCount} reports</span> : null}
                 <span className="text-muted">
