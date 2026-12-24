@@ -8,7 +8,7 @@ const STATUS: Record<AppError["code"], number> = {
   rate_limited: 429,
 };
 
-/** Feeds depend on who's asking, so nothing in between may keep a copy. */
+/** Answers depend on who's asking, so nothing in between may keep a copy. */
 const headers = { "Cache-Control": "private, no-store" };
 
 export async function respond(load: () => Promise<object>): Promise<Response> {
@@ -16,7 +16,7 @@ export async function respond(load: () => Promise<object>): Promise<Response> {
     return Response.json(await load(), { headers });
   } catch (err) {
     if (err instanceof AppError) return Response.json({ error: err.message }, { status: STATUS[err.code], headers });
-    console.error("[api/feed] unexpected error", err);
+    console.error("[api] unexpected error", err);
     return Response.json({ error: "Something went wrong on our side." }, { status: 500, headers });
   }
 }

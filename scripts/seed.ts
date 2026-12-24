@@ -11,14 +11,15 @@
  */
 import { eq } from "drizzle-orm";
 import { db, sql } from "../src/server/db";
-import { users } from "../src/server/db/schema";
+import { linkPreviews, posts, users } from "../src/server/db/schema";
 import { hashPassword } from "../src/server/auth/password";
-import { storeAvatar, storeBanner } from "../src/server/media";
+import { storeAvatar, storeBanner, storeLinkImage } from "../src/server/media";
 import { createPost, editPost, setBookmark, setLike, setPinned, setRepost } from "../src/server/services/posts";
 import { follow } from "../src/server/services/relationships";
 import { createUser } from "../src/server/services/users";
 import { dismissReport, removePost, reportContent, suspendUser } from "../src/server/services/moderation";
 import { addListMember, createList } from "../src/server/services/lists";
+import { firstLink } from "../src/lib/links";
 import { avatarArt, render, rng, SCENES, type SceneName } from "./art";
 
 const PASSWORD = process.env.SEED_PASSWORD ?? "noelons-demo";
@@ -128,12 +129,14 @@ async function main() {
   // ── Posts ──────────────────────────────────────────────────────────────
   const P: Record<string, string> = {};
   type Img = { scene: SceneName; seed: number; w?: number; h?: number; alt: string };
+  /** What a link's page would have said, since these sites are made up and seeding works offline. */
+  type Card = { title: string; description: string; image: [scene: SceneName, seed: number, w: number, h: number] };
   const post = async (
     key: string,
     author: string,
     hoursAgo: number,
     body: string,
-    opts: { images?: Img[]; cw?: string; replyTo?: string; quote?: string } = {},
+    opts: { images?: Img[]; cw?: string; replyTo?: string; quote?: string; card?: Card } = {},
   ) => {
     const media = [];
     for (const img of opts.images ?? []) media.push({ data: await photo(img.scene, img.seed, img.w, img.h), alt: img.alt });
@@ -148,6 +151,25 @@ async function main() {
       },
       { createdAt: ago(hoursAgo) },
     );
+    if (opts.card) {
+      const url = firstLink(body)!;
+      const image = await storeLinkImage(await photo(...opts.card.image));
+      const [preview] = await db
+        .insert(linkPreviews)
+        .values({
+          url,
+          finalUrl: url,
+          title: opts.card.title,
+          description: opts.card.description,
+          imageKey: image?.key,
+          imageWidth: image?.width,
+          imageHeight: image?.height,
+          imageColor: image?.color,
+          createdAt: ago(hoursAgo),
+        })
+        .returning({ id: linkPreviews.id });
+      await db.update(posts).set({ linkPreviewId: preview.id }).where(eq(posts.id, P[key]));
+    }
     return P[key];
   };
 
@@ -208,7 +230,13 @@ async function main() {
     images: [{ scene: "night", seed: 2024, alt: "Starry night sky with a bright full moon above a silhouetted pine treeline." }],
   });
   await post("kofi_q", "kofi", 24 * 1.6, "Two weeks in and my timeline is just… my friends? In order? Is this what the internet was supposed to be?", { quote: "welcome" });
-  await post("priya2", "priya", 24 * 1.4, "New paper out today on urban heat islands. Short version: trees are air conditioning that also makes oxygen. Plant more trees. #climate");
+  await post("priya2", "priya", 24 * 1.4, "New paper out today on urban heat islands. Short version: trees are air conditioning that also makes oxygen. Plant more trees. #climate\n\nhttps://openclimate.example/papers/urban-heat", {
+    card: {
+      title: "Street trees and urban heat: a five-year study of 40 neighbourhoods",
+      description: "Blocks with mature canopy were up to 6°C cooler on summer afternoons. Open access, with data and code.",
+      image: ["forest", 1977, 1200, 630],
+    },
+  });
   await post("theo3", "theo", 24 * 1.2, "Hot take: every game should have a button that just lets you pet the dog. Non-negotiable. #gamedev");
 
   // Last 24h: give the trends something to chew on.
@@ -229,7 +257,13 @@ async function main() {
   await post("june3", "june", 12, "Sketch #1,420 — commuters on the 14 bus, inspired by @kofi's posts. #sketchaday #transit", {
     images: [{ scene: "sketch", seed: 1420, w: 1200, h: 1500, alt: "Abstract illustration of bold shapes and lines suggesting a crowded bus." }],
   });
-  await post("theo4", "theo", 10, "Playtest tonight! If you've ever wanted to name a chicken after your manager, now's your chance. #gamedev #indiedev");
+  await post("theo4", "theo", 10, "Playtest tonight! If you've ever wanted to name a chicken after your manager, now's your chance. #gamedev #indiedev https://henhouse.example/playtest", {
+    card: {
+      title: "Henhouse: public playtest",
+      description: "A farming game about doorways. Free, no sign-up, runs in the browser.",
+      image: ["dunes", 64, 600, 600],
+    },
+  });
   await post("ravi3", "ravi", 9, "Why do programmers prefer dark mode?\n\nBecause light attracts bugs.\n\n(NoElons has dark mode btw. It follows your system setting. No, I don't work here.)");
   await post("maya5", "maya", 7, "Midnight sky from the ridge camp. Ten-second exposure, cold hands, happy heart. #astrophotography #photography", {
     images: [{ scene: "night", seed: 777, alt: "Dense field of stars and a bright moon over a black silhouette of pines." }],

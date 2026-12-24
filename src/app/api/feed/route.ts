@@ -4,7 +4,7 @@ import { parseCursor } from "@/lib/ids";
 import { getViewer } from "@/server/auth/viewer";
 import { AppError } from "@/server/errors";
 import { loadFeed, loadGrid } from "@/server/services/feeds";
-import { respond } from "./respond";
+import { respond } from "../respond";
 
 /** The next page of a feed, for infinite scroll. Page one is always server-rendered. */
 export function GET(request: NextRequest) {

@@ -3,7 +3,7 @@
  * consume them. Nothing here touches the database, so the same views can be
  * served from a JSON API or ActivityPub later.
  */
-import type { users } from "./db/schema";
+import type { linkPreviews, users } from "./db/schema";
 import { mediaUrl } from "./storage";
 
 export type Role = "user" | "moderator" | "admin";
@@ -39,6 +39,16 @@ export type MediaView = {
   color: string;
 };
 
+export type LinkView = {
+  /** Where the card goes. */
+  url: string;
+  /** The site it goes to. Always from `url`, never from what the page calls itself. */
+  host: string;
+  title: string;
+  description: string;
+  image: { url: string; width: number; height: number; color: string } | null;
+};
+
 export type PostState = "ok" | "deleted" | "removed" | "unavailable";
 
 export type PostView = {
@@ -55,6 +65,7 @@ export type PostView = {
   /** The quoted post (one level deep), or "unavailable" if it was deleted/blocked. */
   quote: PostView | "unavailable" | null;
   media: MediaView[];
+  link: LinkView | null;
   counts: { likes: number; reposts: number; replies: number; quotes: number };
   /** Null when logged out. */
   viewer: { liked: boolean; reposted: boolean; bookmarked: boolean } | null;
@@ -87,6 +98,19 @@ export function toUserSummary(u: Pick<UserRow, "id" | "username" | "displayName"
     displayName: u.displayName,
     avatarUrl: mediaUrl(u.avatarKey),
     role: u.role,
+  };
+}
+
+export function toLinkView(row: typeof linkPreviews.$inferSelect): LinkView | null {
+  if (!row.title) return null;
+  return {
+    url: row.finalUrl,
+    host: new URL(row.finalUrl).hostname.replace(/^www\./, ""),
+    title: row.title,
+    description: row.description,
+    image: row.imageKey
+      ? { url: mediaUrl(row.imageKey)!, width: row.imageWidth ?? 0, height: row.imageHeight ?? 0, color: row.imageColor ?? "#888888" }
+      : null,
   };
 }
 

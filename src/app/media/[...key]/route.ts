@@ -9,6 +9,7 @@ import { isValidKey, storage } from "@/server/storage";
  * production a CDN fronts this, and moderation purges the removed keys there.
  */
 async function isVisible(key: string): Promise<boolean> {
+  if (key.startsWith("l/")) return linkImageVisible(key);
   if (!key.startsWith("p/")) return true; // avatars/banners: the profile itself handles suspension
   const [row] = await db.execute<{ ok: boolean }>(sql`
     select (p.deleted_at is null and p.removed_at is null and u.suspended_at is null) as ok
@@ -17,6 +18,19 @@ async function isVisible(key: string): Promise<boolean> {
     join users u on u.id = p.author_id
     where m.storage_key = ${key} or m.thumb_key = ${key}
     limit 1
+  `);
+  return row?.ok === true;
+}
+
+/** Several posts can share a link card. Its image is up while one of them is, or while nobody has posted it yet. */
+async function linkImageVisible(key: string): Promise<boolean> {
+  const [row] = await db.execute<{ ok: boolean }>(sql`
+    select count(p.id) = 0 or bool_or(p.deleted_at is null and p.removed_at is null and u.suspended_at is null) as ok
+    from link_previews l
+    left join posts p on p.link_preview_id = l.id
+    left join users u on u.id = p.author_id
+    where l.image_key = ${key}
+    group by l.id
   `);
   return row?.ok === true;
 }

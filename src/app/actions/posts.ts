@@ -2,9 +2,11 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { getViewer } from "@/server/auth/viewer";
 import { AppError } from "@/server/errors";
 import { rateLimit, LIMITS_PER_ACTION } from "@/server/rate-limit";
+import { attachLinkPreview } from "@/server/services/links";
 import {
   createPost,
   deletePost,
@@ -33,6 +35,17 @@ function requireId(id: unknown): string {
   return id;
 }
 
+/**
+ * Usually instant, because the composer already looked the link up. If not, give
+ * it a moment to make it into this response, then let it finish behind it. The
+ * post is already saved, so a slow or broken site can't hold it up.
+ */
+async function addLinkPreview(postId: string) {
+  const job = attachLinkPreview(postId).catch((err) => console.error("[link preview] couldn't attach", err));
+  after(() => job);
+  await Promise.race([job, new Promise((resolve) => setTimeout(resolve, 2_000))]);
+}
+
 export async function createPostAction(fd: FormData): Promise<ActionResult<{ postId: string }>> {
   return guarded(async () => {
     const viewer = await viewerOrThrow();
@@ -55,6 +68,7 @@ export async function createPostAction(fd: FormData): Promise<ActionResult<{ pos
       quoteOfId: quoteOfId ? requireId(quoteOfId) : null,
       media,
     });
+    if (str(fd, "linkPreview") !== "off") await addLinkPreview(postId);
     refresh();
     return { postId };
   });
@@ -64,7 +78,11 @@ export async function editPostAction(_prev: ActionResult, fd: FormData): Promise
   const postId = str(fd, "postId");
   const result = await guarded(async () => {
     const viewer = await viewerOrThrow();
-    await editPost(viewer.id, requireId(postId), { body: str(fd, "body"), contentWarning: str(fd, "contentWarning") });
+    const { linkChanged } = await editPost(viewer.id, requireId(postId), {
+      body: str(fd, "body"),
+      contentWarning: str(fd, "contentWarning"),
+    });
+    if (linkChanged) await addLinkPreview(postId);
   });
   if (!result.ok) return result;
   redirect(`/p/${postId}`);

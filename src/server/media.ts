@@ -73,6 +73,32 @@ export async function storePostPhoto(input: Buffer): Promise<StoredPhoto> {
   return { storageKey, thumbKey, width: full.info.width, height: full.info.height, color: toHex(dominant) };
 }
 
+export type StoredLinkImage = { key: string; width: number; height: number; color: string };
+
+/**
+ * The picture on a link card. Landscape ones are cut to the usual 1.91:1 banner;
+ * anything else becomes a small square. Null if it's too small to be worth showing.
+ */
+export async function storeLinkImage(input: Buffer): Promise<StoredLinkImage | null> {
+  const image = await decode(input);
+  // Measured after rotating, because EXIF can swap width and height.
+  const { data, info } = await image
+    .resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true })
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const { width, height } = info;
+  if (width < 100 || height < 100) return null;
+  const banner = width >= 400 && width / height >= 1.3;
+  const out = await sharp(data, { raw: info })
+    .resize({ ...(banner ? { width: 1000, height: 524 } : { width: 320, height: 320 }), fit: "cover", position: "attention", withoutEnlargement: true })
+    .webp({ quality: 78 })
+    .toBuffer({ resolveWithObject: true });
+  const { dominant } = await sharp(out.data).stats();
+  const key = `${datedPrefix("l")}/${uuidv7()}.webp`;
+  await storage.put(key, out.data, "image/webp");
+  return { key, width: out.info.width, height: out.info.height, color: toHex(dominant) };
+}
+
 export async function storeAvatar(input: Buffer): Promise<string> {
   const image = await decode(input);
   const data = await image.resize({ width: 400, height: 400, fit: "cover", position: "attention" }).webp({ quality: 82 }).toBuffer();

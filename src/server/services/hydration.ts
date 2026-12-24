@@ -12,9 +12,9 @@
  */
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "../db";
-import { bookmarks, likes, postMedia, posts, users } from "../db/schema";
+import { bookmarks, likes, linkPreviews, postMedia, posts, users } from "../db/schema";
 import { mediaUrl } from "../storage";
-import { toUserSummary, type FeedItem, type MediaView, type PostState, type PostView, type UserSummary } from "../views";
+import { toLinkView, toUserSummary, type FeedItem, type MediaView, type PostState, type PostView, type UserSummary } from "../views";
 import { hiddenAuthorIds } from "./relationships";
 
 type HydrateOptions = {
@@ -45,13 +45,15 @@ export async function hydratePosts(
 
   const quoteIds = depth === 0 ? rows.map((r) => r.post.quoteOfId).filter((x): x is string => !!x) : [];
   const replyAuthorIds = rows.map((r) => r.post.replyToAuthorId).filter((x): x is string => !!x);
+  const linkIds = rows.map((r) => r.post.linkPreviewId).filter((x): x is string => !!x);
 
-  const [mediaRows, quoteViews, replyAuthors, likedRows, repostRows, bookmarkRows] = await Promise.all([
+  const [mediaRows, quoteViews, replyAuthors, linkRows, likedRows, repostRows, bookmarkRows] = await Promise.all([
     db.select().from(postMedia).where(inArray(postMedia.postId, unique)).orderBy(asc(postMedia.postId), asc(postMedia.position)),
     hydratePosts(quoteIds, viewerId, { hidden, depth: depth + 1, reveal: options.reveal }),
     replyAuthorIds.length
       ? db.select({ id: users.id, username: users.username }).from(users).where(inArray(users.id, replyAuthorIds))
       : Promise.resolve([]),
+    linkIds.length ? db.select().from(linkPreviews).where(inArray(linkPreviews.id, linkIds)) : Promise.resolve([]),
     viewerId
       ? db.select({ postId: likes.postId }).from(likes).where(and(eq(likes.userId, viewerId), inArray(likes.postId, unique)))
       : Promise.resolve([]),
@@ -84,6 +86,7 @@ export async function hydratePosts(
     mediaByPost.set(m.postId, list);
   }
   const replyAuthorName = new Map(replyAuthors.map((u) => [u.id, u.username]));
+  const links = new Map(linkRows.map((l) => [l.id, toLinkView(l)]));
   const liked = new Set(likedRows.map((r) => r.postId));
   const reposted = new Set(repostRows.map((r) => r.postId));
   const bookmarked = new Set(bookmarkRows.map((r) => r.postId));
@@ -119,6 +122,7 @@ export async function hydratePosts(
       threadRootId: post.threadRootId,
       quote: visible ? quote : null,
       media: visible ? (mediaByPost.get(post.id) ?? []) : [],
+      link: (visible && post.linkPreviewId && links.get(post.linkPreviewId)) || null,
       counts: {
         likes: post.likeCount,
         reposts: post.repostCount,

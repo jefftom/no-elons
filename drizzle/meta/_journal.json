@@ -15,6 +15,13 @@
       "when": 1790924734962,
       "tag": "0001_media_key_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798099174057,
+      "tag": "0002_link_previews",
+      "breakpoints": true
     }
   ]
 }
