@@ -31,7 +31,7 @@ The MVP proves the product works: a chronological Home, the photo Grid, the Char
 - [ ] Launch geography is decided as a country allowlist (Australia's 16+ law, UK OSA), plus a 13+ age screen. Sexually explicit media is prohibited at launch.
 - [ ] Charter v1.0 is published. The rulebook covers self-harm, violent extremism, public figures and credible threats, synthetic media, automated accounts, civic integrity, copyright and underage users.
 - [ ] Password reset, email verification and verified-only posting are live. (Built 2026-12-24. Waiting on an email provider.)
-- [ ] `signup_mode` (open, invite, closed) works as the kill switch, and every change to it is logged on `/transparency`.
+- [x] `signup_mode` (open, invite, closed) works as the kill switch, and every change to it is logged on `/transparency`.
 - [x] Staff role changes go through a logged `setRole`, so `promote.ts` can no longer change roles silently.
 - [ ] Media sits in a private bucket behind a CDN, `/media` checks visibility, and purge-on-removal works. PITR is on, and one restore drill has passed inside the cloud account.
 - [ ] The report queue is sorted by severity then age (✅ 2026-12-24). P0 reports page the founder and one paid backup. `docs/MODERATION.md` exists.
@@ -61,7 +61,7 @@ The MVP proves the product works: a chronological Home, the photo Grid, the Char
 
 | What | Why | Effort | Depends on | First PRs |
 |---|---|---|---|---|
-| `signup_mode` and invites | Kill switch, cold-start tool and wave pacing | M | Email | `site_settings`. `invites` consumed atomically in `createUser`. A `/join/[code]` page with auto-follow of the inviter |
+| `signup_mode` and invites (✅) | Kill switch, cold-start tool and wave pacing | M | Email | ✅ `site_settings`, set at `/admin`. ✅ `invites` consumed atomically in `createUser`. ✅ A `/join/[code]` page with auto-follow of the inviter. Five invites per member, group links for admins |
 | Onboarding launch slice (✅) | Waves are gated on D7 activation, so new members can't land on an empty Home | S | Invites | ✅ `whoToFollow` excludes staff and empty accounts. ✅ A "follow 5" step on Home. ✅ A prefilled #introductions post |
 | Wave-gate metrics | Gates must be measurable | S | — | D7 activation and newcomer time-to-first-reply as admin SQL. Median and p90 of `resolved_at` on `/transparency` |
 | Minimal worker | The email outbox, purge retries, retention and the NCII alarm all need a scheduler | S/M | Runtime | pg-boss plus a `src/worker` service in the Dockerfile and compose |

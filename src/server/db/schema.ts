@@ -60,6 +60,8 @@ export const users = pgTable(
     bannerKey: text("banner_key"),
     pinnedPostId: uuid("pinned_post_id"),
     role: userRole("role").notNull().default("user"),
+    /** The invite they joined with, if any. */
+    inviteId: uuid("invite_id").references((): AnyPgColumn => invites.id, { onDelete: "set null" }),
     /** "No-ratio mode": hide like/repost counts everywhere for this viewer. */
     hideCounts: boolean("hide_counts").notNull().default(false),
     suspendedAt: timestamp("suspended_at", { withTimezone: true }),
@@ -71,11 +73,41 @@ export const users = pgTable(
   (t) => [
     uniqueIndex("users_username_uq").on(t.username),
     uniqueIndex("users_email_uq").on(t.email),
+    index("users_invite_idx").on(t.inviteId).where(sql`invite_id is not null`),
     index("users_username_trgm_idx").using("gin", t.username.op("gin_trgm_ops")),
     index("users_display_name_trgm_idx").using("gin", t.displayName.op("gin_trgm_ops")),
     check("users_username_lower", sql`username = lower(username)`),
     check("users_email_lower", sql`email = lower(email)`),
   ],
+);
+
+export const signupMode = pgEnum("signup_mode", ["open", "invite", "closed"]);
+
+/** One row: what admins can change while the site is running. */
+export const siteSettings = pgTable(
+  "site_settings",
+  {
+    id: boolean("id").primaryKey().default(true),
+    signupMode: signupMode("signup_mode").notNull().default("open"),
+  },
+  () => [check("site_settings_one_row", sql`id`)],
+);
+
+export const invites = pgTable(
+  "invites",
+  {
+    id: id(),
+    /** Kept readable, unlike other links: the member who made it can copy it again, and all it does is let someone join. */
+    code: text("code").notNull(),
+    inviterId: uuid("inviter_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** Cancelling lowers this to `uses`. */
+    maxUses: integer("max_uses").notNull().default(1),
+    uses: integer("uses").notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("invites_code_uq").on(t.code), index("invites_inviter_idx").on(t.inviterId), check("invites_uses", sql`uses between 0 and max_uses`)],
 );
 
 export const sessions = pgTable(
@@ -449,6 +481,7 @@ export const moderationActionType = pgEnum("moderation_action_type", [
   "dismiss_report",
   "grant_role",
   "revoke_role",
+  "change_signups",
 ]);
 
 /**

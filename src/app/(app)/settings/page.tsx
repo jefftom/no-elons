@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bookmark, Download, Eye, List, LogOut, ScrollText, Shield } from "lucide-react";
+import { Bookmark, Download, Eye, List, LogOut, ScrollText, Shield, UserPlus } from "lucide-react";
 import { logoutAction } from "@/app/actions/auth";
 import { PageHeader } from "@/components/page-header";
 import { setHideCountsAction } from "@/app/actions/settings";
@@ -67,6 +67,12 @@ export default async function SettingsPage() {
             Save
           </button>
         </form>
+      </Section>
+
+      <Section title="Invite people" description="Send a link to someone you'd like to see here.">
+        <Link href="/invite" className="btn-outline">
+          <UserPlus size={16} /> Your invites
+        </Link>
       </Section>
 
       <Section title="Your data" description="Everything you've created, in an open JSON format. Take it anywhere.">

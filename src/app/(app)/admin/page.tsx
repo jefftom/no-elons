@@ -7,18 +7,21 @@ import { QuoteCard } from "@/components/post-card";
 import { RelativeTime } from "@/components/relative-time";
 import { requireModerator } from "@/server/auth/viewer";
 import { openReports } from "@/server/services/moderation";
+import { getSignupMode } from "@/server/services/signups";
 import { ruleTitle } from "@/lib/rules";
 import { DismissForm, RemovePostForm, SuspendForm } from "./mod-forms";
+import { SignupModeForm } from "./signup-mode-form";
 
 export const metadata = { title: "Moderation" };
 
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ cursor?: string }> }) {
   const mod = await requireModerator();
   const cursor = (await searchParams).cursor ?? null;
-  const { items, nextCursor } = await openReports(mod.id, cursor);
+  const [{ items, nextCursor }, mode] = await Promise.all([openReports(mod.id, cursor), mod.role === "admin" ? getSignupMode() : null]);
   return (
     <>
       <PageHeader title="Moderation queue" subtitle="Most urgent first, then longest waiting. Everything you do here is published" />
+      {mode ? <SignupModeForm mode={mode} /> : null}
       {!items.length ? (
         <EmptyState title="Queue's clear" icon={<ShieldCheck />}>
           No open reports. Go touch grass. 🌱

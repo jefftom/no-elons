@@ -43,6 +43,13 @@
       "when": 1798101078354,
       "tag": "0005_urgent_reports",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798132043179,
+      "tag": "0006_invites",
+      "breakpoints": true
     }
   ]
 }
