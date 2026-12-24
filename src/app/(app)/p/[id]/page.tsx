@@ -13,7 +13,9 @@ type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ cursor?:
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
-  return postCard(isUuid(id) ? await getPost(id, null) : null);
+  if (!isUuid(id)) return postCard(null);
+  // A repost's own address redirects to the original, but a crawler reads this card before it gets that far.
+  return postCard(await getPost((await resolveRepost(id)) ?? id, null));
 }
 
 export default async function PostPage({ params, searchParams }: Props) {

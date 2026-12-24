@@ -12,12 +12,13 @@ type Card = {
   image?: { url: string; width?: number; height?: number; alt: string } | null;
   /** A wide picture above the text, instead of a small one beside it. */
   wide?: boolean;
-  article?: { publishedTime: string };
+  /** What the page is about. An ordinary web page unless it says otherwise. */
+  about?: { type: "website" } | { type: "article"; publishedTime: string; modifiedTime?: string } | { type: "profile"; username: string };
 };
 
 export const SITE_IMAGE = { url: "/share.png", width: 1200, height: 630, alt: "NoElons: social media, minus the billionaire" };
 
-export function shareCard({ title, heading = title, description, path, image, wide, article }: Card): Metadata {
+export function shareCard({ title, heading = title, description, path, image, wide, about = { type: "website" } }: Card): Metadata {
   return {
     title,
     description,
@@ -29,7 +30,7 @@ export function shareCard({ title, heading = title, description, path, image, wi
       title: heading,
       description,
       images: [image ?? SITE_IMAGE],
-      ...(article ? { type: "article", ...article } : { type: "website" }),
+      ...about,
     },
     twitter: { card: wide || !image ? "summary_large_image" : "summary" },
   };
@@ -49,6 +50,7 @@ export function profileCard(profile: ProfileView): Metadata {
     description: shorten(profile.bio, 200) || `${profile.displayName} is on NoElons.`,
     path,
     image: picture(profile),
+    about: { type: "profile", username: profile.username },
   });
   return { ...card, alternates: { ...card.alternates, types: { "application/rss+xml": `${path}/rss` } } };
 }
@@ -67,6 +69,10 @@ export function postCard(post: PostView | null): Metadata {
     path: `/p/${post.id}`,
     image: photo ? { url: photo.url, width: photo.width, height: photo.height, alt: photo.alt } : picture(author),
     wide: !!photo,
-    article: { publishedTime: post.createdAt.toISOString() },
+    about: {
+      type: "article",
+      publishedTime: post.createdAt.toISOString(),
+      ...(post.editedAt ? { modifiedTime: post.editedAt.toISOString() } : {}),
+    },
   });
 }
