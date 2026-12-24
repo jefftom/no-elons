@@ -8,6 +8,7 @@
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { uuidv7 } from "@/lib/ids";
 import { LIMITS, editWindowOpen } from "@/lib/limits";
+import { firstLink } from "@/lib/links";
 import { extractHashtags, extractMentions } from "@/lib/text";
 import { altTextSchema, contentWarningSchema, firstError, postBodySchema } from "@/lib/validation";
 import { db, type Executor } from "../db";
@@ -200,11 +201,12 @@ export async function createPost(
   return postId;
 }
 
+/** `linkChanged` means the old link card came off and the new link needs one (services/links.ts). */
 export async function editPost(
   viewerId: string,
   postId: string,
   input: { body: string; contentWarning?: string | null },
-): Promise<void> {
+): Promise<{ linkChanged: boolean }> {
   const post = await loadLivePost(postId);
   if (post.authorId !== viewerId) throw new AppError("You can only edit your own posts.", "forbidden");
   if (post.repostOfId) throw new AppError("Reposts can't be edited.");
@@ -218,20 +220,24 @@ export async function editPost(
   const body = parsedBody.data;
   const contentWarning = parsedCw.data;
   if (!body && post.mediaCount === 0) throw new AppError("A post needs some words or a photo.");
-  if (body === post.body && contentWarning === post.contentWarning) return;
+  if (body === post.body && contentWarning === post.contentWarning) return { linkChanged: false };
 
-  await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
     // Lock the row and re-read it so concurrent edits each record the version they replaced.
     const [current] = await tx.select().from(posts).where(eq(posts.id, postId)).for("update");
     if (!current || current.deletedAt || current.removedAt) throw new AppError("That post isn't available any more.", "not_found");
-    if (body === current.body && contentWarning === current.contentWarning) return;
+    if (body === current.body && contentWarning === current.contentWarning) return { linkChanged: false };
+    const linkChanged = firstLink(body) !== firstLink(current.body);
     await tx.insert(postRevisions).values({
       postId,
       body: current.body,
       contentWarning: current.contentWarning,
       publishedAt: current.editedAt ?? current.createdAt,
     });
-    await tx.update(posts).set({ body, contentWarning, editedAt: new Date() }).where(eq(posts.id, postId));
+    await tx
+      .update(posts)
+      .set({ body, contentWarning, editedAt: new Date(), ...(linkChanged ? { linkPreviewId: null } : {}) })
+      .where(eq(posts.id, postId));
 
     const before = new Set(
       (await tx.select({ userId: mentions.userId }).from(mentions).where(eq(mentions.postId, postId))).map((m) => m.userId),
@@ -243,6 +249,7 @@ export async function editPost(
         await notify(tx, { recipientId: userId, actorId: viewerId, type: "mention", postId });
       }
     }
+    return { linkChanged };
   });
 }
 
@@ -270,7 +277,7 @@ export async function deletePost(viewerId: string, postId: string): Promise<void
     // The `deleted_at IS NULL` guard makes concurrent deletes count once.
     const [tombstoned] = await tx
       .update(posts)
-      .set({ deletedAt: new Date(), body: "", contentWarning: null, mediaCount: 0 })
+      .set({ deletedAt: new Date(), body: "", contentWarning: null, mediaCount: 0, linkPreviewId: null })
       .where(and(eq(posts.id, postId), isNull(posts.deletedAt)))
       .returning({ id: posts.id });
     if (!tombstoned) return;

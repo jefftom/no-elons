@@ -91,6 +91,32 @@ export const sessions = pgTable(
   (t) => [index("sessions_user_idx").on(t.userId)],
 );
 
+/**
+ * What a linked page looked like when we fetched it. Rows are never updated: a
+ * later fetch of the same address is a new row, so the card on a post can't
+ * change after it's posted. Rows no post uses are swept (services/links.ts).
+ */
+export const linkPreviews = pgTable(
+  "link_previews",
+  {
+    id: id(),
+    /** The address in the post, normalised. */
+    url: text("url").notNull(),
+    /** Where it led after redirects. This is what the card opens and names. */
+    finalUrl: text("final_url").notNull(),
+    /** Null means we looked and there was nothing to show, which is worth remembering for a while too. */
+    title: text("title"),
+    description: text("description").notNull().default(""),
+    /** Our own copy, so reading a post never contacts the linked site. */
+    imageKey: text("image_key"),
+    imageWidth: integer("image_width"),
+    imageHeight: integer("image_height"),
+    imageColor: text("image_color"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("link_previews_url_idx").on(t.url, t.id.desc()), index("link_previews_image_key_idx").on(t.imageKey)],
+);
+
 export const posts = pgTable(
   "posts",
   {
@@ -108,6 +134,7 @@ export const posts = pgTable(
     /** A repost is a post row with no body that points at the original (old-Twitter style). */
     repostOfId: uuid("repost_of_id").references((): AnyPgColumn => posts.id, { onDelete: "cascade" }),
     mediaCount: smallint("media_count").notNull().default(0),
+    linkPreviewId: uuid("link_preview_id").references(() => linkPreviews.id, { onDelete: "set null" }),
     likeCount: integer("like_count").notNull().default(0),
     repostCount: integer("repost_count").notNull().default(0),
     replyCount: integer("reply_count").notNull().default(0),
@@ -123,6 +150,7 @@ export const posts = pgTable(
     index("posts_author_idx").on(t.authorId, t.id.desc()),
     index("posts_reply_to_idx").on(t.replyToId, t.id),
     index("posts_quote_of_idx").on(t.quoteOfId),
+    index("posts_link_preview_idx").on(t.linkPreviewId).where(sql`link_preview_id is not null`),
     index("posts_live_idx")
       .on(t.id.desc())
       .where(sql`deleted_at is null and removed_at is null`),

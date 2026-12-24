@@ -4,7 +4,7 @@ import { parseCursor } from "@/lib/ids";
 import { getViewer } from "@/server/auth/viewer";
 import { AppError } from "@/server/errors";
 import { newPosts } from "@/server/services/feeds";
-import { respond } from "../respond";
+import { respond } from "../../respond";
 
 /** "How many posts have arrived since this one?" Polled by the new-posts pill. */
 export function GET(request: NextRequest) {

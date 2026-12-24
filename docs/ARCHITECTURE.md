@@ -193,6 +193,7 @@ erDiagram
   posts ||--o{ mentions : indexes
   posts ||--o{ likes : ""
   posts |o--o{ posts : "reply_to / quote_of / repost_of"
+  link_previews |o--o{ posts : "card for the first link"
   users ||--o{ reports : "files / is subject of"
   users ||--o{ moderation_actions : "subject of"
 ```
@@ -283,7 +284,7 @@ never surface removed or blocked content.
 matter the page size:
 
 1. `posts ⨝ users` for the requested ids
-2. media for those ids (one query)
+2. media and link cards for those ids (one query each)
 3. quoted posts, recursively hydrated **one level** deep (one query plus its own constant set)
 4. usernames of reply-to authors (one query)
 5. the viewer's likes, reposts, and bookmarks for those ids (three small queries)
@@ -321,6 +322,30 @@ Why it matters:
   with `MEDIA_PUBLIC_BASE_URL` pointing at the CDN so the app never proxies image bytes.
 - Processing happens synchronously in the request. That's fine for photos (≈100–300 ms). Video will need a job queue
   and transcoding workers, and the queue goes in at that point.
+
+### Link previews
+
+The first link in a post gets a card: title, description, picture, and the site it leads to. See
+[ADR 8](adr/0008-server-side-link-previews.md).
+
+- **We fetch it, not the reader.** `services/links.ts` reads the page once and keeps our own copy of the picture, so
+  scrolling past a post tells the linked site nothing.
+- **The fetcher only reaches the public internet** (`server/safe-fetch.ts`). It accepts plain web addresses on standard
+  ports, resolves the name once, refuses it if *any* answer is a private or special address, and connects to exactly the
+  address it checked. Every redirect goes through the same checks. One deadline covers each fetch, and size limits
+  apply after decompression.
+- **Authors can remove a card but not write one.** The composer asks `POST /api/link-preview` what a card will look
+  like, and the server attaches its own copy when the post goes out. The API gives the same empty answer for every kind
+  of failure, so it can't be used to map a network.
+- **Cards name the real destination.** The host comes from the address after redirects, never from the page's own
+  `og:site_name` or `og:url`. Characters that visually reorder text are stripped from titles.
+- **A card is a snapshot.** `link_previews` rows are never updated. Looking a page up again makes a new row, so what a
+  post showed when it was published is what it always shows.
+- **Slow sites don't hold up posting.** The post is saved first. The action then waits up to two seconds for the card
+  and lets the rest finish in `after()`.
+- One attachment per post: photos and quotes win over links. Links to NoElons itself don't get a card yet.
+- Previews no post uses are swept after 48 hours, about once an hour, from the process that fetches them. That moves to
+  the job queue when there is one.
 
 ---
 
@@ -385,6 +410,7 @@ flowchart LR
 | CSRF | Mutations are Server Actions (POST-only, with Next's built-in Origin/Host check) or same-site cookies. No state-changing GETs. |
 | XSS | User text is **tokenized and rendered as React text nodes**, never as HTML. Links get `rel="noopener noreferrer nofollow ugc"`. Media is served with `default-src 'none'`. |
 | Open redirects | `?next=` must be a same-origin path (`/x`, not `//x` or `/\x`). |
+| Server-side request forgery | Link previews are the only place we fetch an address a member supplies. See "Link previews" in §7 for the rules. |
 | Malicious uploads | Re-encoded through libvips with format sniffing and pixel limits. Storage keys are validated against a strict regex and resolved inside the media root. |
 | Abuse / brute force | Fixed-window rate limits on login (per IP+account *and* per account), signup, posting, interactions, and reports (in-memory now, Redis when multi-instance). The client IP is taken from `X-Forwarded-For` only at the hop our own proxy appended (`TRUST_PROXY_HOPS`, default 1), so spoofed entries are ignored. Production must run behind a reverse proxy/LB. |
 | Races | Counter-changing writes are conditional (`… WHERE deleted_at IS NULL RETURNING`), lists lock their row before membership changes, edits lock the post, and follow/block between the same pair is serialised with a transaction-scoped advisory lock. |
@@ -457,3 +483,4 @@ log.
 - [0005: Process media at upload; never-reused keys](adr/0005-media-at-upload.md)
 - [0006: A public moderation log](adr/0006-public-moderation-log.md)
 - [0007: Database sessions, not JWTs](adr/0007-database-sessions.md)
+- [0008: Link previews are fetched by the server and kept as snapshots](adr/0008-server-side-link-previews.md)

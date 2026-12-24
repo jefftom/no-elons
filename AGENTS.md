@@ -23,6 +23,8 @@ Start with `docs/ARCHITECTURE.md` (system design) and `docs/PRODUCT.md` (what we
   one. That case must repeat the page's permission checks: `/api/feed` is public. See "Scrolling" in the architecture doc.
 - Mutations go through Server Actions in `src/app/actions/*` which: authenticate, rate-limit, call one service,
   `refresh()`. Return `ActionResult` via `guarded()` so `AppError` messages reach the UI.
+- Never `fetch()` an address a member supplied. Use `safeFetch` in `src/server/safe-fetch.ts`, which keeps requests off
+  our own network.
 - User text is rendered via `PostBody` (tokenizer → React nodes). Never `dangerouslySetInnerHTML`.
 
 ## Product rules that are also code rules

@@ -6,6 +6,8 @@ import { ImagePlus, TriangleAlert, X } from "lucide-react";
 import { createPostAction } from "@/app/actions/posts";
 import { LIMITS } from "@/lib/limits";
 import { Avatar } from "./avatar";
+import { LinkCard, LinkCardLoading } from "./link-card";
+import { useLinkPreview } from "./use-link-preview";
 
 type Attachment = { id: string; file: File; url: string; alt: string };
 
@@ -79,6 +81,9 @@ export function Composer({
   const fileInput = useRef<HTMLInputElement>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
 
+  // A post shows one attachment, and photos and quotes come first.
+  const preview = useLinkPreview(body, files.length === 0 && !quoteOfId);
+
   const count = useMemo(() => graphemes(body.trim()), [body]);
   const over = count > LIMITS.postChars;
   const canPost = !pending && !over && (body.trim().length > 0 || files.length > 0);
@@ -132,6 +137,7 @@ export function Composer({
     if (cw) fd.set("contentWarning", cw);
     if (replyToId) fd.set("replyToId", replyToId);
     if (quoteOfId) fd.set("quoteOfId", quoteOfId);
+    if (preview.dismissed) fd.set("linkPreview", "off");
     for (const f of files) {
       fd.append("media", f.file);
       fd.append("alt", f.alt);
@@ -146,6 +152,7 @@ export function Composer({
       setBody("");
       setCw(null);
       setFiles([]);
+      preview.reset();
       if (openAfterPost) router.push(`/p/${res.postId}`);
     });
   }
@@ -240,6 +247,23 @@ export function Composer({
               </div>
             ))}
           </div>
+        ) : null}
+
+        {preview.link ? (
+          <div className="relative">
+            <LinkCard link={preview.link} />
+            <button
+              type="button"
+              onClick={preview.dismiss}
+              className="absolute right-2 top-2 grid size-8 place-items-center rounded-full bg-black/70 text-white backdrop-blur hover:bg-black/85"
+              aria-label="Remove link preview"
+              title="Remove link preview"
+            >
+              <X size={16} />
+            </button>
+          </div>
+        ) : preview.loading ? (
+          <LinkCardLoading />
         ) : null}
 
         {children ? <div className="mt-1">{children}</div> : null}

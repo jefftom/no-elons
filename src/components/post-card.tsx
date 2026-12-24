@@ -4,6 +4,7 @@ import { editWindowOpen } from "@/lib/limits";
 import { ruleTitle } from "@/lib/rules";
 import type { FeedItem, PostView, UserSummary } from "@/server/views";
 import { Avatar } from "./avatar";
+import { LinkCard, LinkLine } from "./link-card";
 import { MediaGrid } from "./media-grid";
 import { PostActions } from "./post-actions";
 import { PostBody } from "./post-body";
@@ -78,6 +79,7 @@ export function QuoteCard({ quote }: { quote: PostView["quote"] }) {
           </div>
         )}
       </div>
+      {!quote.contentWarning && quote.link ? <LinkLine link={quote.link} /> : null}
       {!quote.contentWarning && quote.media.length ? (
         <div className="-mt-1 grid grid-cols-4 gap-0.5">
           {quote.media.slice(0, 4).map((m) => (
@@ -186,6 +188,7 @@ export function PostCard({ item, viewer, variant = "feed", threadLine = false }:
         <ContentWarning warning={post.contentWarning}>
           <PostBody body={post.body} className="mt-3 text-[19px] leading-7" />
           {photos}
+          {post.link ? <LinkCard link={post.link} /> : null}
           <QuoteCard quote={post.quote} />
         </ContentWarning>
         <div className="mt-4 flex flex-wrap items-center gap-x-1.5 border-b border-line pb-3 text-[15px] text-muted">
@@ -272,6 +275,7 @@ export function PostCard({ item, viewer, variant = "feed", threadLine = false }:
             <ContentWarning warning={post.contentWarning}>
               <PostBody body={post.body} className="mt-0.5 text-[15px] leading-[1.35]" />
               {photos}
+              {post.link ? <LinkCard link={post.link} /> : null}
               <QuoteCard quote={post.quote} />
             </ContentWarning>
             {actions}

@@ -96,6 +96,7 @@ people left their old platform.
 - Accounts (argon2id), sessions, rate limits
 - Profiles with avatar, banner, bio, links, pinned post, and Posts / Replies / Grid / Likes (private) tabs
 - Composer: 500 chars, 4 photos with alt text, content warnings, paste and drag-drop, ⌘↩ to post
+- Link preview cards that load from us, so the linked site never sees who read the post
 - Home (chronological), Everyone, Photos (everyone / following), Explore, Search (posts and people), hashtags,
   trends, who-to-follow
 - Replies and threads, reposts, quotes, likes, bookmarks, pin, edit with history, delete with tombstones
@@ -115,7 +116,7 @@ people left their old platform.
 
 | Phase | Theme | Highlights |
 | --- | --- | --- |
-| **1 (next 6–8 weeks)** | Polish and growth loops | ✅ Infinite scroll, ✅ image lightbox, link preview cards, email verification and password reset, onboarding with starter packs, follow import, Web Push, PWA install |
+| **1 (next 6–8 weeks)** | Polish and growth loops | ✅ Infinite scroll, ✅ image lightbox, ✅ link preview cards, email verification and password reset, onboarding with starter packs, follow import, Web Push, PWA install |
 | **2** | Open network | ActivityPub federation (follow from Mastodon/Threads), `rel=me` verification, account migration, public read API |
 | **3** | Community | Clubs, Notes (long-form), polls, "Today" (24h posts), appeals flow, elected moderators |
 | **4** | Choice | Opt-in custom feeds marketplace, composable labelers, E2EE DMs, video |
