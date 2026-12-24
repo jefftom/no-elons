@@ -40,7 +40,7 @@ The MVP proves the product works: a chronological Home, the photo Grid, the Char
 - [ ] Suspended members receive a statement of reasons with a signed link to appeal and to export their data.
 - [ ] Staff sign in with passkeys. `TRUST_PROXY_HOPS=0` is supported, CSP and HSTS are on, and the missing rate limits are added.
 - [ ] A CDN/WAF sits in front of the whole origin. The k6 load test has run and `docs/runbooks/siege-mode.md` exists.
-- [ ] Suspended profiles are `noindex` and no longer unfurl their bio or avatar.
+- [x] Suspended profiles are `noindex` and no longer unfurl their name, bio or avatar. ✅ Fixed 2026-12-24, and `tests/share.test.ts` checks it.
 - [x] Light-theme contrast passes AA. ✅ Fixed: `--accent` was 3.10:1 and `--link` was 4.14:1.
 
 ## Now (next ~2 weeks)
@@ -80,7 +80,7 @@ The MVP proves the product works: a chronological Home, the photo Grid, the Char
 | Security hardening | Staff passkeys, CSP and HSTS, `clientIp` (`viewer.ts:83`), kill switches. Plus an external review of auth, sessions, uploads and `/media` | M | Runtime |
 | Edge protection and surge plan | One viral quote-post would hit a single Node process with a pool of 10 connections | M | Staging |
 | Rest of the anti-spam baseline | Trust tiers, a durable Postgres rate limiter, ALTCHA, display-name confusable checks | L | Email |
-| Share-card fix (✅) | Suspended profiles leaked their name, bio, picture, banner and location | S | — |
+| Share-card fix (✅) | Suspended profiles leaked their name, bio, picture, banner and location. ✅ Profiles and posts also have full Open Graph tags and a canonical address built from `PUBLIC_URL`, and a link to a repost previews the original post | S | — |
 | Data rights, launch slice | Media bytes in the export zip, username tombstones, a retention script | M | Worker |
 | Support desk | A `/help` section, a signed-out `/contact` form, a recovery policy and a `staff_actions` audit log | M | Email |
 | rel=me verification | Protects arriving journalists from impersonation | S | Minimal outbound fetcher |
