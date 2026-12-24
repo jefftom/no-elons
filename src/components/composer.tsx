@@ -20,6 +20,8 @@ type Props = {
   autoFocus?: boolean;
   /** After posting, open the new post (used by /compose). Otherwise stay and refresh. */
   openAfterPost?: boolean;
+  /** Offers a first post to someone who hasn't written one. */
+  introduce?: boolean;
   /** Server-rendered preview of the quoted post. */
   children?: React.ReactNode;
   submitLabel?: string;
@@ -72,6 +74,7 @@ function ComposerForm({
   placeholder = "What's going on?",
   autoFocus = false,
   openAfterPost = false,
+  introduce = false,
   children,
   submitLabel,
 }: Props) {
@@ -100,6 +103,16 @@ function ComposerForm({
     filesRef.current = files;
   }, [files]);
   useEffect(() => () => filesRef.current.forEach((f) => URL.revokeObjectURL(f.url)), []);
+
+  function startIntroduction() {
+    const hello = "Hi! I'm here for ";
+    setBody(`${hello}\n\n#introductions`);
+    // After React has put the text in, so the cursor lands where they carry on writing.
+    requestAnimationFrame(() => {
+      textarea.current?.focus();
+      textarea.current?.setSelectionRange(hello.length, hello.length);
+    });
+  }
 
   // Auto-grow the textarea.
   useEffect(() => {
@@ -224,6 +237,12 @@ function ComposerForm({
           aria-label="Post text"
           className="block w-full resize-none bg-transparent py-2 text-[19px] leading-7 outline-none placeholder:text-muted"
         />
+
+        {introduce && !body && !files.length ? (
+          <button type="button" onClick={startIntroduction} className="mb-1 rounded-full bg-accent-soft px-3.5 py-1.5 text-sm font-semibold text-accent hover:underline">
+            Say hi with #introductions
+          </button>
+        ) : null}
 
         {files.length ? (
           <div className={`mt-2 grid gap-2 ${files.length === 1 ? "grid-cols-1" : "grid-cols-2"}`}>

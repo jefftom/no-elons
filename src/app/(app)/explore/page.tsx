@@ -24,7 +24,7 @@ export default async function ExplorePage() {
       {people.length ? (
         <section className="border-t border-line">
           <h2 className="px-4 pt-4 pb-1 font-display text-xl font-extrabold tracking-tight">People to follow</h2>
-          <p className="px-4 pb-2 text-sm text-muted">Followed by people you follow, then the most-followed accounts. That&apos;s it.</p>
+          <p className="px-4 pb-2 text-sm text-muted">Followed by people you follow, then the most-followed accounts. Only people who&apos;ve posted, and never our staff. That&apos;s it.</p>
           <div className="divide-y divide-line">
             {people.map((u) => (
               <UserRow key={u.id} user={u} following={false} viewerId={viewer?.id ?? null} />

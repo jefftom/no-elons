@@ -1,12 +1,16 @@
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { Clock, Images, Scale, Sparkles } from "lucide-react";
 import { Composer } from "@/components/composer";
 import { EmptyState, Feed } from "@/components/feed";
+import { FindPeople } from "@/components/find-people";
 import { StopSign } from "@/components/logo";
 import { PageHeader } from "@/components/page-header";
-import { getViewerInfo } from "@/server/auth/viewer";
+import { getViewer, getViewerInfo } from "@/server/auth/viewer";
 import { everyoneFeed, homeFeed } from "@/server/services/feeds";
+import { whoToFollow } from "@/server/services/relationships";
 import { parseCursor } from "@/lib/ids";
+import { FOLLOW_GOAL, HIDE_FIND_PEOPLE_COOKIE } from "@/lib/onboarding";
 
 type Props = { searchParams: Promise<{ cursor?: string; welcome?: string; goodbye?: string; confirmed?: string }> };
 
@@ -28,7 +32,9 @@ export default async function HomePage({ searchParams }: Props) {
     );
   }
 
-  const page = await homeFeed(viewer.id, cursor);
+  const { followingCount, postCount } = (await getViewer())!;
+  const suggest = !cursor && followingCount < FOLLOW_GOAL && !(await cookies()).has(HIDE_FIND_PEOPLE_COOKIE);
+  const [page, people] = await Promise.all([homeFeed(viewer.id, cursor), suggest ? whoToFollow(viewer.id, 6) : []]);
   return (
     <>
       <PageHeader
@@ -63,9 +69,10 @@ export default async function HomePage({ searchParams }: Props) {
       ) : null}
       {!cursor ? (
         <div className="border-b border-line">
-          <Composer viewer={viewer} />
+          <Composer viewer={viewer} introduce={postCount === 0} />
         </div>
       ) : null}
+      {!cursor ? <FindPeople people={people} followingCount={followingCount} viewerId={viewer.id} /> : null}
       <Feed
         page={page}
         source={{ feed: "home" }}
@@ -75,17 +82,23 @@ export default async function HomePage({ searchParams }: Props) {
         basePath="/"
         hasCursor={!!cursor}
         empty={
-          <EmptyState title="Your timeline is quiet" icon={<Sparkles />}>
-            Follow a few people from{" "}
-            <Link href="/explore" className="link font-semibold">
-              Explore
-            </Link>{" "}
-            or browse{" "}
-            <Link href="/everyone" className="link font-semibold">
-              Everyone
-            </Link>
-            . Their posts will show up here, in order. No algorithm required.
-          </EmptyState>
+          people.length ? (
+            <EmptyState title="Your timeline starts here" icon={<Sparkles />}>
+              Follow someone above and their posts show up right away.
+            </EmptyState>
+          ) : (
+            <EmptyState title="Your timeline is quiet" icon={<Sparkles />}>
+              Follow a few people from{" "}
+              <Link href="/explore" className="link font-semibold">
+                Explore
+              </Link>{" "}
+              or browse{" "}
+              <Link href="/everyone" className="link font-semibold">
+                Everyone
+              </Link>
+              . Their posts will show up here, in order. No algorithm required.
+            </EmptyState>
+          )
         }
       />
     </>

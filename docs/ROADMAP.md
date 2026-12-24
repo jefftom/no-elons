@@ -62,7 +62,7 @@ The MVP proves the product works: a chronological Home, the photo Grid, the Char
 | What | Why | Effort | Depends on | First PRs |
 |---|---|---|---|---|
 | `signup_mode` and invites | Kill switch, cold-start tool and wave pacing | M | Email | `site_settings`. `invites` consumed atomically in `createUser`. A `/join/[code]` page with auto-follow of the inviter |
-| Onboarding launch slice | Waves are gated on D7 activation, so new members can't land on an empty Home | S | Invites | `whoToFollow` excludes staff and empty accounts. A "follow 5" step. A prefilled #introductions post |
+| Onboarding launch slice (✅) | Waves are gated on D7 activation, so new members can't land on an empty Home | S | Invites | ✅ `whoToFollow` excludes staff and empty accounts. ✅ A "follow 5" step on Home. ✅ A prefilled #introductions post |
 | Wave-gate metrics | Gates must be measurable | S | — | D7 activation and newcomer time-to-first-reply as admin SQL. Median and p90 of `resolved_at` on `/transparency` |
 | Minimal worker | The email outbox, purge retries, retention and the NCII alarm all need a scheduler | S/M | Runtime | pg-boss plus a `src/worker` service in the Dockerfile and compose |
 | Durable storage | One lost disk means every photo is lost, because originals aren't kept (ADR 0005) | L | — | `S3Storage` with MinIO in compose and CI. A `CdnPurger` hook. A restore drill run inside the cloud account, with quarantined media kept out of cross-provider replication. Also correct the README's advice about a public bucket |
