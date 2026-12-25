@@ -16,7 +16,7 @@ const OFF_KEY = "noelons:shortcuts-off";
 const OPEN_EVENT = "noelons:open-shortcuts";
 const CHORD_MS = 1200;
 
-const isOff = () => {
+export const shortcutsOff = () => {
   try {
     return localStorage.getItem(OFF_KEY) === "1";
   } catch {
@@ -53,6 +53,7 @@ const HELP: Array<{ title: string; keys: Array<[string[], string]> }> = [
       [["g", "e"], "Everyone"],
       [["g", "c"], "Clubs"],
       [["g", "p"], "Photos"],
+      [["g", "w"], "Watch"],
       [["g", "n"], "Notifications"],
       [["g", "b"], "Bookmarks"],
       [["?"], "This list"],
@@ -60,7 +61,7 @@ const HELP: Array<{ title: string; keys: Array<[string[], string]> }> = [
   },
 ];
 
-const GO: Record<string, string> = { h: "/", e: "/everyone", c: "/clubs", p: "/photos", n: "/notifications", b: "/bookmarks" };
+const GO: Record<string, string> = { h: "/", e: "/everyone", c: "/clubs", p: "/photos", w: "/watch", n: "/notifications", b: "/bookmarks" };
 
 const rows = () => [...document.querySelectorAll<HTMLElement>("main .post-row")];
 const focusedRow = () => document.activeElement?.closest<HTMLElement>(".post-row") ?? null;
@@ -94,13 +95,13 @@ export function Shortcuts() {
   useEffect(() => {
     let g = 0;
     const open = () => {
-      setOff(isOff());
+      setOff(shortcutsOff());
       dialog.current?.showModal();
     };
 
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (isTyping(e.target) || document.querySelector("dialog[open]") || isOff()) return;
+      if (isTyping(e.target) || document.querySelector("dialog[open]") || shortcutsOff()) return;
 
       if (Date.now() - g < CHORD_MS && GO[e.key]) {
         g = 0;

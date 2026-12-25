@@ -38,7 +38,7 @@ miss it.
 
 | Feature | In NoElons |
 | --- | --- |
-| The profile photo grid | ✅ A Grid tab on every profile, plus a global Photos grid |
+| The profile photo grid | ✅ A Photos tab on every profile, plus a global Photos grid |
 | Photo-first posts, up to 4 per post (carousel-lite) | ✅ With alt text and an ALT badge |
 | A feed of only photos from people you follow | ✅ Photos → Following |
 | Hiding like counts | ✅ "Calm mode" hides counts everywhere, for you |
@@ -60,10 +60,10 @@ miss it.
 | Feature | In NoElons |
 | --- | --- |
 | Short video | ✅ Up to 60 seconds, with captions you write or bring. Where it was filmed is taken out |
-| Full-screen, swipe for the next one | ⏳ "Watch": videos from people you follow, newest first. ✅ Photos already open full screen and swipe |
+| Full-screen, swipe for the next one | ✅ "Watch": videos from people you follow, or from everyone, newest first. Photos open full screen and swipe too |
 | Finding things beyond the people you know | ✅ Follow a topic and its posts join Home, each one saying why it's there |
 | "For You" | 🚫 Nothing guesses what will keep you watching. You set the rules, and you can read them |
-| Endless autoplay | 🚫 Watch ends when you've seen what's new |
+| Endless autoplay | 🚫 In Watch each video plays once and waits for you. It ends when you've seen what's new |
 
 ### Finding the balance
 
@@ -73,8 +73,8 @@ Today NoElons is mostly old Twitter with a good Instagram grid. To even it out, 
 2. ✅ **Clubs** (Facebook), and **events** in them. Built on what's here already: lists, timelines and moderation.
 3. ✅ **"Today"** (Instagram): photos and words that are gone after 24 hours.
 4. **File storage** (✅ built, waiting for a storage account). Not visible to members, but videos need the room.
-5. ✅ **Short video** (TikTok). They only play when you press play.
-6. **Watch** (TikTok): the same videos, full screen, one after another, until you've seen what's new.
+5. ✅ **Short video** (TikTok). In a post they only play when you press play.
+6. ✅ **Watch** (TikTok): the same videos, full screen, one after another, until you've seen what's new.
 
 ### And what else? The NoElons differentiators
 
@@ -127,7 +127,7 @@ people left their old platform.
 ## MVP: what's in this repo
 
 - Accounts (argon2id), sessions, rate limits
-- Profiles with avatar, banner, bio, links, pinned post, and Posts / Replies / Grid / Likes (private) tabs
+- Profiles with avatar, banner, bio, links, pinned post, and Posts / Replies / Photos / Videos / Likes (private) tabs
 - Composer: 500 chars, 4 photos with alt text, content warnings, paste and drag-drop, ⌘↩ to post
 - Link preview cards that load from us, so the linked site never sees who read the post
 - Home (chronological), Everyone, Photos (everyone / following), Explore, Search (posts and people), hashtags,
@@ -144,6 +144,7 @@ people left their old platform.
 - Calm mode, JSON export, RSS, account deletion
 - Infinite scroll that keeps your place when you go Back, a "N new posts" pill that never moves the timeline under you,
   and a "You're all caught up" marker
+- Watch: videos full screen, one after another, that ends when you've seen what's new. Captions, keys, and nothing about what you watched leaves your browser
 - Full-screen photo viewer: swipe or arrow keys, alt text, double-tap to like
 - Responsive (phone bottom tab bar), dark mode, keyboard shortcuts (press `?`), and screen-reader friendly basics
 

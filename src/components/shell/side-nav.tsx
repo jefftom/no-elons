@@ -2,6 +2,7 @@ import Link from "next/link";
 import {
   Bell,
   Bookmark,
+  Clapperboard,
   Compass,
   Globe,
   Home,
@@ -40,6 +41,7 @@ export function SideNav({ viewer, unread, openReports }: { viewer: ViewerInfo | 
             <NavLink href="/" exact icon={icon(Home)} label="Home" />
             <NavLink href="/everyone" icon={icon(Globe)} label="Everyone" />
             <NavLink href="/photos" icon={icon(Images)} label="Photos" />
+            <NavLink href="/watch" icon={icon(Clapperboard)} label="Watch" />
             <NavLink href="/explore" icon={icon(Compass)} label="Explore" />
             <NavLink href="/clubs" icon={icon(Users)} label="Clubs" />
             <NavLink href="/notifications" icon={icon(Bell)} label="Notifications" badge={<UnreadBadge initial={unread} />} />
@@ -71,6 +73,7 @@ export function SideNav({ viewer, unread, openReports }: { viewer: ViewerInfo | 
             <NavLink href="/explore" icon={icon(Compass)} label="Explore" />
             <NavLink href="/everyone" icon={icon(Globe)} label="Everyone" />
             <NavLink href="/photos" icon={icon(Images)} label="Photos" />
+            <NavLink href="/watch" icon={icon(Clapperboard)} label="Watch" />
             <NavLink href="/clubs" icon={icon(Users)} label="Clubs" />
             <NavLink href="/charter" icon={icon(ScrollText)} label="The Charter" />
             <div className="mt-4 hidden flex-col gap-2 xl:flex">

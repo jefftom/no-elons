@@ -297,29 +297,19 @@ async function gridPage(rows: { id: string }[], limit: number, viewerId: string 
   };
 }
 
-/** Photos: an Instagram-style grid of photo posts, from everyone or from people you follow. */
-export async function photosFeed(
-  viewerId: string | null,
-  scope: "everyone" | "following",
-  cursor: string | null,
-  limit: number = LIMITS.gridPageSize,
-): Promise<GridPage> {
+/** The newest posts with photos, or with a video. Reposts are left out: the original is already in there. */
+async function mediaPosts(kind: "photos" | "videos", from: SQL | undefined, viewerId: string | null, cursor: string | null, limit: number): Promise<GridPage> {
   const hidden = await hiddenAuthorIds(viewerId);
-  const followees =
-    scope === "following" && viewerId
-      ? db.select({ id: follows.followeeId }).from(follows).where(eq(follows.followerId, viewerId))
-      : null;
   const rows = await db
     .select({ id: posts.id })
     .from(posts)
     .where(
       and(
         live(),
-        sql`${posts.mediaCount} > 0`,
-        eq(posts.hasVideo, false),
+        // Written out, not passed in, so Postgres can tell that its index for these fits.
+        kind === "videos" ? sql`${posts.hasVideo}` : sql`${posts.mediaCount} > 0 and not ${posts.hasVideo}`,
         isNull(posts.repostOfId),
-        notInClub(),
-        followees && viewerId ? or(eq(posts.authorId, viewerId), inArray(posts.authorId, followees)) : undefined,
+        from,
         hiddenFilter(hidden),
         cursor ? lt(posts.id, cursor) : undefined,
       ),
@@ -327,6 +317,39 @@ export async function photosFeed(
     .orderBy(desc(posts.id))
     .limit(limit + 1);
   return gridPage(rows, limit, viewerId, hidden);
+}
+
+const followedBy = (viewerId: string) =>
+  inArray(posts.authorId, db.select({ id: follows.followeeId }).from(follows).where(eq(follows.followerId, viewerId)));
+
+/** Photos: an Instagram-style grid of photo posts, from everyone or from people you follow. */
+export async function photosFeed(
+  viewerId: string | null,
+  scope: "everyone" | "following",
+  cursor: string | null,
+  limit: number = LIMITS.gridPageSize,
+): Promise<GridPage> {
+  const following = scope === "following" && viewerId ? or(eq(posts.authorId, viewerId), followedBy(viewerId)) : undefined;
+  return mediaPosts("photos", and(notInClub(), following), viewerId, cursor, limit);
+}
+
+/**
+ * Watch: videos, one after another. Following is only the people you follow,
+ * not you: you've seen yours. The words you've hidden from Home stay out of it too.
+ */
+export async function watchFeed(
+  viewerId: string | null,
+  scope: "everyone" | "following",
+  cursor: string | null,
+  limit: number = LIMITS.pageSize,
+): Promise<GridPage> {
+  if (scope === "everyone" || !viewerId) return mediaPosts("videos", notInClub(), viewerId, cursor, limit);
+  const [found, settings] = await Promise.all([
+    mediaPosts("videos", and(notInClub(), followedBy(viewerId)), viewerId, cursor, limit),
+    getFeedSettings(viewerId),
+  ]);
+  const mentionsHidden = mentionsAny(settings.hiddenWords);
+  return { ...found, posts: found.posts.filter((p) => !mentionsHidden(visibleText(p))) };
 }
 
 export type ProfileTab = "posts" | "replies";
@@ -363,23 +386,17 @@ export async function profileGrid(
   cursor: string | null,
   limit: number = LIMITS.gridPageSize,
 ): Promise<GridPage> {
-  const hidden = await hiddenAuthorIds(viewerId);
-  const rows = await db
-    .select({ id: posts.id })
-    .from(posts)
-    .where(
-      and(
-        live(),
-        eq(posts.authorId, profileId),
-        sql`${posts.mediaCount} > 0`,
-        eq(posts.hasVideo, false),
-        isNull(posts.repostOfId),
-        cursor ? lt(posts.id, cursor) : undefined,
-      ),
-    )
-    .orderBy(desc(posts.id))
-    .limit(limit + 1);
-  return gridPage(rows, limit, viewerId, hidden);
+  return mediaPosts("photos", eq(posts.authorId, profileId), viewerId, cursor, limit);
+}
+
+/** A profile's videos, for the grid and for watching them one after another. */
+export async function profileVideos(
+  profileId: string,
+  viewerId: string | null,
+  cursor: string | null,
+  limit: number = LIMITS.gridPageSize,
+): Promise<GridPage> {
+  return mediaPosts("videos", eq(posts.authorId, profileId), viewerId, cursor, limit);
 }
 
 /** Posts a user liked — only ever shown to that user (likes are private on NoElons). */
@@ -534,7 +551,7 @@ export async function loadFeed(source: FeedSource, viewerId: string | null, curs
   }
 }
 
-/** `loadFeed` for photo grids. */
+/** `loadFeed` for photo grids and for Watch. */
 export async function loadGrid(source: GridSource, viewerId: string | null, cursor: string | null): Promise<GridPage> {
   switch (source.feed) {
     case "photos":
@@ -543,6 +560,12 @@ export async function loadGrid(source: GridSource, viewerId: string | null, curs
       return photosFeed(requireViewerId(viewerId), "following", cursor);
     case "grid":
       return profileGrid((await visibleProfile(source.user, viewerId)).id, viewerId, cursor);
+    case "videos":
+      return profileVideos((await visibleProfile(source.user, viewerId)).id, viewerId, cursor);
+    case "watch":
+      return watchFeed(viewerId, "everyone", cursor);
+    case "watch-following":
+      return watchFeed(requireViewerId(viewerId), "following", cursor);
   }
 }
 

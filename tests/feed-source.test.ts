@@ -28,6 +28,9 @@ describe("parseFeedSource", () => {
       { feed: "photos" },
       { feed: "photos-following" },
       { feed: "grid", user: "maya" },
+      { feed: "videos", user: "maya" },
+      { feed: "watch" },
+      { feed: "watch-following" },
     ];
     for (const s of sources) expect(parse(feedQuery(s))).toEqual(s);
   });
