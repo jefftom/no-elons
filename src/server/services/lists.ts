@@ -101,6 +101,7 @@ export async function removeListMember(viewerId: string, listId: string, userId:
   });
 }
 
+/** Suspended members stay on the list, so its owner can take them off, but without anything they wrote or uploaded. */
 export async function getListMembers(listId: string): Promise<Array<UserSummary & { bio: string }>> {
   const rows = await db
     .select({ user: users })
@@ -108,5 +109,9 @@ export async function getListMembers(listId: string): Promise<Array<UserSummary 
     .innerJoin(users, eq(users.id, listMembers.userId))
     .where(eq(listMembers.listId, listId))
     .orderBy(users.username);
-  return rows.map((r) => ({ ...toUserSummary(r.user), bio: r.user.bio }));
+  return rows.map(({ user }) => ({
+    ...toUserSummary(user),
+    bio: user.bio,
+    ...(user.suspendedAt ? { displayName: user.username, avatarUrl: null, bio: "" } : {}),
+  }));
 }

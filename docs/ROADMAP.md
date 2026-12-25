@@ -40,7 +40,7 @@ The MVP proves the product works: a chronological Home, the photo Grid, the Char
 - [ ] Suspended members receive a statement of reasons with a signed link to appeal and to export their data.
 - [ ] Staff sign in with passkeys. `TRUST_PROXY_HOPS=0` is supported, CSP and HSTS are on, and the missing rate limits are added.
 - [ ] A CDN/WAF sits in front of the whole origin. The k6 load test has run and `docs/runbooks/siege-mode.md` exists.
-- [x] Suspended profiles are `noindex` and no longer unfurl their name, bio or avatar. ✅ Fixed 2026-12-24, and `tests/share.test.ts` checks it.
+- [x] Suspended profiles are `noindex` and no longer unfurl their name, bio or avatar. ✅ Fixed 2026-12-24, and `tests/share.test.ts` checks it. ✅ Their picture and banner files stop loading as well, even from an old link (2026-12-25).
 - [x] Light-theme contrast passes AA. ✅ Fixed: `--accent` was 3.10:1 and `--link` was 4.14:1.
 
 ## Now (next ~2 weeks)

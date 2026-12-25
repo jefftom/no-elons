@@ -11,6 +11,9 @@ import { storage } from "@/server/storage";
 import { dbAvailable, makeUser, png, truncateAll } from "./helpers";
 import { startWeb } from "./web";
 
+// The media route can ask who's signed in.
+vi.mock("server-only", () => ({}));
+
 const DAY = 24 * 3_600_000;
 
 describe.skipIf(!dbAvailable())("link previews", () => {

@@ -318,7 +318,8 @@ Why it matters:
 - Avatars are 400×400 and banners 1500×500.
 - Keys are content-addressed by a fresh UUIDv7 (`p/2026/10/<id>.webp`), so a key's bytes **never change**: a new
   upload always gets a new key, and caches never serve a stale version. *Availability* can change, though. Before
-  serving a post photo, `/media` checks that its post isn't deleted or removed and its author isn't suspended. Responses
+  serving a post photo, `/media` checks that its post isn't deleted or removed and its author isn't suspended. Avatars
+  and banners stop loading with a suspension too, except for moderators, whose copy is never cached. Other responses
   are cached for a day. In production, the moderation action also purges the key from the CDN (a hook on
   `removePost`/`suspendUser`).
 - Storage sits behind a 4-method `BlobStorage` interface. `LocalStorage` writes to `MEDIA_DIR` and serves via
