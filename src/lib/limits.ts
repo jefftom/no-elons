@@ -15,6 +15,12 @@ export const LIMITS = {
   gridPageSize: 30,
   listNameChars: 40,
   listDescriptionChars: 160,
+  clubNameChars: 40,
+  clubAboutChars: 300,
+  clubRulesChars: 1000,
+  /** Clubs one person can own, and be in. */
+  clubsOwned: 10,
+  clubsJoined: 100,
   invitesPerMember: 5,
   /** For links made by admins. A member's link is for one person. */
   peoplePerInvite: 100,

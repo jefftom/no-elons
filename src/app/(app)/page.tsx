@@ -7,6 +7,7 @@ import { FindPeople } from "@/components/find-people";
 import { StopSign } from "@/components/logo";
 import { PageHeader } from "@/components/page-header";
 import { getViewer, getViewerInfo } from "@/server/auth/viewer";
+import { clubsOf } from "@/server/services/clubs";
 import { everyoneFeed, homeFeed } from "@/server/services/feeds";
 import { getFeedSettings, limitedPeople } from "@/server/services/feed-settings";
 import { whoToFollow } from "@/server/services/relationships";
@@ -36,17 +37,18 @@ export default async function HomePage({ searchParams }: Props) {
 
   const { followingCount, postCount } = (await getViewer())!;
   const suggest = !cursor && followingCount < FOLLOW_GOAL && !(await cookies()).has(HIDE_FIND_PEOPLE_COOKIE);
-  const [page, people, settings, limited] = await Promise.all([
+  const [page, people, settings, limited, clubs] = await Promise.all([
     homeFeed(viewer.id, cursor),
     suggest ? whoToFollow(viewer.id, 6) : [],
     getFeedSettings(viewer.id),
     limitedPeople(viewer.id),
+    clubsOf(viewer.id),
   ]);
   return (
     <>
       <PageHeader
         title="Home"
-        subtitle={isPlainFeed(settings, limited) ? "People you follow · newest first" : "Your rules · newest first"}
+        subtitle={isPlainFeed(settings, limited, clubs.filter((c) => c.inHome).map((c) => c.name)) ? "People you follow · newest first" : "Your rules · newest first"}
         right={
           <Link href="/settings/feed" className="btn-outline shrink-0" title="Choose what goes into Home">
             <SlidersHorizontal size={16} /> Your feed

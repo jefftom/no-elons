@@ -13,6 +13,7 @@ import {
   Shield,
   User,
   ScrollText,
+  Users,
 } from "lucide-react";
 import { logoutAction } from "@/app/actions/auth";
 import { Avatar } from "../avatar";
@@ -40,6 +41,7 @@ export function SideNav({ viewer, unread, openReports }: { viewer: ViewerInfo | 
             <NavLink href="/everyone" icon={icon(Globe)} label="Everyone" />
             <NavLink href="/photos" icon={icon(Images)} label="Photos" />
             <NavLink href="/explore" icon={icon(Compass)} label="Explore" />
+            <NavLink href="/clubs" icon={icon(Users)} label="Clubs" />
             <NavLink href="/notifications" icon={icon(Bell)} label="Notifications" badge={<UnreadBadge initial={unread} />} />
             <NavLink href="/bookmarks" icon={icon(Bookmark)} label="Bookmarks" />
             <NavLink href="/lists" icon={icon(List)} label="Lists" />
@@ -69,6 +71,7 @@ export function SideNav({ viewer, unread, openReports }: { viewer: ViewerInfo | 
             <NavLink href="/explore" icon={icon(Compass)} label="Explore" />
             <NavLink href="/everyone" icon={icon(Globe)} label="Everyone" />
             <NavLink href="/photos" icon={icon(Images)} label="Photos" />
+            <NavLink href="/clubs" icon={icon(Users)} label="Clubs" />
             <NavLink href="/charter" icon={icon(ScrollText)} label="The Charter" />
             <div className="mt-4 hidden flex-col gap-2 xl:flex">
               <Link href="/signup" className="btn-primary h-12 text-[16px]">

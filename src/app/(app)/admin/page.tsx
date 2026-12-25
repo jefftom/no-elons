@@ -9,7 +9,7 @@ import { requireModerator } from "@/server/auth/viewer";
 import { openReports } from "@/server/services/moderation";
 import { getSignupMode } from "@/server/services/signups";
 import { ruleTitle } from "@/lib/rules";
-import { DismissForm, RemovePostForm, SuspendForm } from "./mod-forms";
+import { DismissForm, RemoveClubForm, RemovePostForm, SuspendForm } from "./mod-forms";
 import { SignupModeForm } from "./signup-mode-form";
 
 export const metadata = { title: "Moderation" };
@@ -46,6 +46,22 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 </Link>
                 {r.subject.suspended ? <span className="text-xs font-bold text-danger">SUSPENDED</span> : null}
               </div>
+              {r.club ? (
+                <div className="mt-2 rounded-xl border border-line px-3.5 py-2.5 text-[15px]">
+                  {r.club.removed ? <p className="text-xs font-bold text-danger">Already removed</p> : null}
+                  <p>
+                    <Link href={`/admin/club/${r.club.handle}`} className="font-bold hover:underline">
+                      <bdi>{r.club.name}</bdi>
+                    </Link>{" "}
+                    <span className="text-sm text-muted">Club, run by @{r.subject.username}</span>
+                  </p>
+                  {[r.club.about, r.club.rules].filter(Boolean).map((text, i) => (
+                    <p key={i} dir="auto" className="mt-1 whitespace-pre-wrap text-sm">
+                      {text}
+                    </p>
+                  ))}
+                </div>
+              ) : null}
               {r.post ? (
                 <div className="mt-2">
                   {r.post.state === "removed" ? <p className="text-xs font-bold text-danger">Already removed</p> : null}
@@ -58,6 +74,14 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                     <summary className="cursor-pointer px-3 py-2 text-sm font-semibold text-danger">Remove this post…</summary>
                     <div className="px-3 pb-3">
                       <RemovePostForm postId={r.post.id} defaultRule={r.rule} />
+                    </div>
+                  </details>
+                ) : null}
+                {r.club && !r.club.removed ? (
+                  <details className="rounded-xl border border-line">
+                    <summary className="cursor-pointer px-3 py-2 text-sm font-semibold text-danger">Remove this club…</summary>
+                    <div className="px-3 pb-3">
+                      <RemoveClubForm handle={r.club.handle} defaultRule={r.rule} />
                     </div>
                   </details>
                 ) : null}

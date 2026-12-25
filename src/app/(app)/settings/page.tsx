@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bookmark, Download, Eye, List, LogOut, ScrollText, Shield, SlidersHorizontal, UserPlus } from "lucide-react";
+import { Bookmark, Download, Eye, List, LogOut, ScrollText, Shield, SlidersHorizontal, UserPlus, Users } from "lucide-react";
 import { logoutAction } from "@/app/actions/auth";
 import { PageHeader } from "@/components/page-header";
 import { setHideCountsAction } from "@/app/actions/settings";
@@ -41,6 +41,7 @@ export default async function SettingsPage() {
       {/* Phones have a 5-tab bar; everything else lives here. */}
       <nav className="grid grid-cols-2 gap-2 border-b border-line p-4 sm:hidden" aria-label="More">
         {[
+          { href: "/clubs", label: "Clubs", icon: <Users size={18} /> },
           { href: "/bookmarks", label: "Bookmarks", icon: <Bookmark size={18} /> },
           { href: "/lists", label: "Lists", icon: <List size={18} /> },
           { href: "/charter", label: "The Charter", icon: <ScrollText size={18} /> },
@@ -109,7 +110,7 @@ export default async function SettingsPage() {
         <PasswordForm />
       </Section>
 
-      <Section title="Delete account" description="Permanently deletes your profile, posts, photos, likes, follows and lists. There is no undo.">
+      <Section title="Delete account" description="Permanently deletes your profile, posts, photos, likes, follows and lists. A club you own passes to one of its mods or members. There is no undo.">
         <DeleteAccountForm username={viewer.username} />
       </Section>
     </>

@@ -5,12 +5,13 @@ import { reportAction } from "@/app/actions/moderation";
 import { FormMessage, SubmitButton } from "@/components/submit-button";
 import { RULES } from "@/lib/rules";
 
-export function ReportForm({ postId, userId }: { postId?: string; userId?: string }) {
+export function ReportForm({ postId, userId, clubId }: { postId?: string; userId?: string; clubId?: string }) {
   const [state, action] = useActionState(reportAction, { ok: true });
   return (
     <form action={action} className="flex flex-col gap-4">
       {postId ? <input type="hidden" name="postId" value={postId} /> : null}
       {userId ? <input type="hidden" name="userId" value={userId} /> : null}
+      {clubId ? <input type="hidden" name="clubId" value={clubId} /> : null}
       <fieldset className="flex flex-col gap-2">
         <legend className="label">Which rule is being broken?</legend>
         {RULES.map((r) => (

@@ -49,8 +49,8 @@ miss it.
 
 | Feature | In NoElons |
 | --- | --- |
-| Groups | ⏳ Next: "Clubs". A page, members, its own newest-first timeline, and its own mods and rules |
-| Events | ⏳ With Clubs: a time, a place, who's going, and a reminder |
+| Groups | ✅ "Clubs": a page, members, its own newest-first timeline, and its own mods and rules. Anyone can read one, and members choose which reach their Home. ⏳ Private clubs |
+| Events | ⏳ Next, in Clubs: a time, a place, who's going, and a reminder |
 | Posting to friends only | ⏳ An audience on each post: everyone, or people you pick |
 | Photo albums | ⏳ Name a set of photos on your profile |
 | Friend suggestions from your contacts | 🚫 We won't read your address book |
@@ -70,7 +70,7 @@ miss it.
 Today NoElons is mostly old Twitter with a good Instagram grid. To even it out, in this order:
 
 1. ✅ **Your feed, your rules.** A photos-only Home feels like Instagram, a text-only one like Twitter. Members pick.
-2. **Clubs, then events** (Facebook). Built on what's here already: lists, timelines and moderation.
+2. ✅ **Clubs** (Facebook), then **events** in them. Built on what's here already: lists, timelines and moderation.
 3. **"Today"** (Instagram): posts that disappear after 24 hours.
 4. **File storage and a background worker.** Not visible to members, but video and events' reminders both need them.
 5. **Short video and Watch** (TikTok).
@@ -91,11 +91,11 @@ These are the reasons to switch rather than just reminders of the good old days.
    Mastodon and Threads users can follow you and you can move without losing followers.
 6. **Verified means human, not paying.** ⏳ Free verification via domain `rel=me` links, community vouching, or ID only
    if you opt in. Nobody can buy a checkmark.
-7. **You control your feed.** ✅ Choose the topics, kinds of post and words in your Home, and how much of each person. The
+7. **You control your feed.** ✅ Choose the clubs, topics, kinds of post and words in your Home, and how much of each person. The
    rules are listed in plain words, and every post can say why it's there. ⏳ Next, anyone can publish a feed with open
    rules, and members subscribe explicitly. Home stays chronological forever.
-8. **Communities ("Clubs").** ⏳ Old-forum energy: topic spaces with their own elected mods and rules, cross-posting
-   into your timeline.
+8. **Communities ("Clubs").** ✅ Old-forum energy: topic spaces with their own mods and rules, whose posts join your
+   Home if you like. Everything a club's mods do is in the public log. ⏳ Elected mods.
 9. **Long-form "Notes".** ⏳ Blog posts that live on your profile and share into the timeline as cards.
 10. **Starter packs + importers.** ⏳ Curated "follow these 30 people" packs, plus import of your follow graph from
     Bluesky, Mastodon, and an X data export, to beat the cold start.
@@ -119,7 +119,7 @@ people left their old platform.
   metadata stripping, alt text, no algorithmic burial.*
 - **The Local Reporter / Civic Nerd:** needs reach that isn't throttled for links. *Hook: links aren't
   down-ranked (nothing is ranked), RSS, public moderation.*
-- **The Small Community:** a hobby, a fandom, a neighbourhood. *Hook: Lists today, Clubs next, elected mods.*
+- **The Small Community:** a hobby, a fandom, a neighbourhood. *Hook: Clubs, with mods who answer to a public log.*
 
 ---
 
@@ -135,8 +135,9 @@ people left their old platform.
 - Follow, mute, block (symmetric visibility)
 - Grouped notifications with an unread badge
 - Lists
+- Clubs: join, post, choose whether they reach your Home, and run your own with mods, rules and a public log
 - Reports, moderator queue, suspensions, public transparency log, the Charter
-- A Home you control: topics, kinds of post, hidden words, and how much of each person
+- A Home you control: clubs, topics, kinds of post, hidden words, and how much of each person
 - Calm mode, JSON export, RSS, account deletion
 - Infinite scroll that keeps your place when you go Back, a "N new posts" pill that never moves the timeline under you,
   and a "You're all caught up" marker
@@ -151,7 +152,7 @@ people left their old platform.
 | --- | --- | --- |
 | **1 (next 6–8 weeks)** | Polish and growth loops | ✅ Infinite scroll, ✅ image lightbox, ✅ link preview cards, ✅ password reset, ✅ email verification, onboarding with starter packs, follow import, Web Push, PWA install |
 | **2** | Open network | ActivityPub federation (follow from Mastodon/Threads), `rel=me` verification, account migration, public read API |
-| **3** | Community | Clubs, Notes (long-form), polls, "Today" (24h posts), appeals flow, elected moderators |
+| **3** | Community | ✅ Clubs, events, Notes (long-form), polls, "Today" (24h posts), appeals flow, elected moderators |
 | **4** | Choice | ✅ A Home you control, opt-in custom feeds marketplace, composable labelers, E2EE DMs, video |
 
 ## Business model (no ads, no data sales)

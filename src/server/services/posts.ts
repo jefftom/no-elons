@@ -25,6 +25,7 @@ import {
 } from "../db/schema";
 import { AppError } from "../errors";
 import { deleteBlobs, storePostPhoto, type StoredPhoto } from "../media";
+import { clubForPosting } from "./clubs";
 import { mustConfirmEmail } from "./email-address";
 import { notify, unnotify } from "./notify";
 import { isBlockedEitherWay } from "./relationships";
@@ -34,6 +35,8 @@ export type NewPostInput = {
   contentWarning?: string | null;
   replyToId?: string | null;
   quoteOfId?: string | null;
+  /** Post it in a club. A reply goes wherever the post it answers is. */
+  clubId?: string | null;
   media?: Array<{ data: Buffer; alt: string }>;
 };
 
@@ -133,6 +136,10 @@ export async function createPost(
     }
   }
 
+  // A post that was taken out of its club is on its own now, and so are replies to it.
+  const inClub = parent ? (parent.takenOutAt ? null : parent.clubId) : input.clubId;
+  const clubId = inClub ? await clubForPosting(inClub, authorId, parent ? "reply" : "post") : null;
+
   // Images are processed before the transaction (slow, CPU-bound) and
   // cleaned up if the transaction fails.
   const stored: StoredPhoto[] = [];
@@ -157,6 +164,7 @@ export async function createPost(
         replyToAuthorId: parent?.authorId ?? null,
         threadRootId: parent ? (parent.threadRootId ?? parent.id) : null,
         quoteOfId: quoted?.id ?? null,
+        clubId,
         mediaCount: stored.length,
         createdAt,
       });

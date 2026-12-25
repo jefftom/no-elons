@@ -5,6 +5,7 @@
  * /api/feed. The query string is client-controlled, so parsing is strict and
  * every permission check happens again in `loadFeed`.
  */
+import { CLUB_HANDLE_RE } from "./clubs";
 import { isUuid } from "./ids";
 import { MAX_TAG_CHARS, USERNAME_RE } from "./limits";
 
@@ -17,7 +18,8 @@ export type FeedSource =
   | { feed: "replies"; user: string }
   | { feed: "tag"; tag: string }
   | { feed: "search"; q: string }
-  | { feed: "list"; list: string };
+  | { feed: "list"; list: string }
+  | { feed: "club"; club: string };
 
 export type GridSource = { feed: "photos" } | { feed: "photos-following" } | { feed: "grid"; user: string };
 
@@ -55,6 +57,10 @@ export function parseFeedSource(params: URLSearchParams): AnySource | null {
     case "search": {
       const q = (params.get("q") ?? "").trim().slice(0, MAX_QUERY_CHARS);
       return q ? { feed, q } : null;
+    }
+    case "club": {
+      const club = params.get("club") ?? "";
+      return CLUB_HANDLE_RE.test(club) ? { feed, club } : null;
     }
     case "list": {
       const list = params.get("list");

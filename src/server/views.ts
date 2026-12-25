@@ -50,6 +50,21 @@ export type LinkView = {
   image: { url: string; width: number; height: number; color: string } | null;
 };
 
+/** The club a post is in, as its card shows it. */
+export type PostClub = {
+  id: string;
+  handle: string;
+  name: string;
+  /** The club's mods took it out. */
+  takenOut: boolean;
+  /** Closed clubs can be read, but nobody can reply in them. */
+  closed: boolean;
+  /** You're in the club, so you can reply. */
+  joined: boolean;
+  /** You run the club, so you can take it out or put it back. */
+  canModerate: boolean;
+};
+
 export type PostState = "ok" | "deleted" | "removed" | "unavailable";
 
 export type PostView = {
@@ -63,6 +78,7 @@ export type PostView = {
   removalRule: string | null;
   replyTo: { postId: string | null; username: string | null } | null;
   threadRootId: string | null;
+  club: PostClub | null;
   /** The quoted post (one level deep), or "unavailable" if it was deleted/blocked. */
   quote: PostView | "unavailable" | null;
   media: MediaView[];
@@ -78,6 +94,8 @@ export type FeedItem = {
   post: PostView;
   repostedBy?: UserSummary;
   pinned?: boolean;
+  /** Shown on its club's own page, so the card needn't say which club it's in. */
+  inPlace?: boolean;
   /** Home only: the rule that let it in. Not set on your own posts. */
   why?: Why;
 };

@@ -7,6 +7,7 @@ import { dummyPasswordHash, hashPassword, verifyPassword } from "../auth/passwor
 import { AppError, isUniqueViolation } from "../errors";
 import { deleteBlobs, storeAvatar, storeBanner } from "../media";
 import { toProfileView, type ProfileView } from "../views";
+import { leaveAllClubs } from "./clubs";
 
 export type UserRow = typeof users.$inferSelect;
 
@@ -193,6 +194,7 @@ export async function deleteAccount(userId: string, confirmUsername: string, pas
       update lists set member_count = greatest(member_count - 1, 0)
       where id in (select list_id from list_members where user_id = ${userId})
     `);
+    await leaveAllClubs(tx, userId);
     await tx.delete(users).where(eq(users.id, userId));
   });
   await deleteBlobs([user.avatarKey, user.bannerKey, ...media.flatMap((m) => [m.a, m.b])]);

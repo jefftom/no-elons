@@ -16,6 +16,7 @@ import { hashPassword } from "../src/server/auth/password";
 import { storeAvatar, storeBanner, storeLinkImage } from "../src/server/media";
 import { createPost, editPost, setBookmark, setLike, setPinned, setRepost } from "../src/server/services/posts";
 import { followTopic } from "../src/server/services/feed-settings";
+import { createClub, getClub, joinClub, setClubMod, takeOutPost } from "../src/server/services/clubs";
 import { follow } from "../src/server/services/relationships";
 import { createUser } from "../src/server/services/users";
 import { dismissReport, removePost, reportContent, suspendUser } from "../src/server/services/moderation";
@@ -131,6 +132,27 @@ async function main() {
   }
   console.log(`  ✓ ${edges} follows`);
 
+  // ── Clubs ──────────────────────────────────────────────────────────────
+  const clubIds: Record<string, string> = {};
+  const club = async (owner: string, handle: string, name: string, about: string, rules: string, members: string[], mods: string[] = []) => {
+    await createClub(ids[owner], { handle, name, about, rules });
+    clubIds[handle] = (await getClub(handle, null))!.id;
+    for (const m of members) await joinClub(ids[m], clubIds[handle]);
+    for (const m of mods) await setClubMod(ids[owner], clubIds[handle], ids[m], true);
+  };
+  await club(
+    "maya",
+    "golden_hour",
+    "Golden Hour Club",
+    "One hour, twice a day. Post what the light did where you are.",
+    "Your own photos only.\nSay where it was, roughly.\nPhone photos are photos.",
+    ["lena", "june", "sam", "demo", "priya", "ravi"],
+    ["lena"],
+  );
+  await club("sam", "night_bakers", "Night Bakers", "Bread after dark: starters, bakes, and what went wrong with yours.", "Be kind to beginners.\nShare the recipe if you share the loaf.", ["demo", "june", "priya", "maya"]);
+  await club("kofi", "frequent_buses", "Frequent Buses", "For people who believe a timetable you don't need is the best timetable.", "", ["priya", "theo", "ravi"]);
+  console.log(`  ✓ ${Object.keys(clubIds).length} clubs`);
+
   // ── Posts ──────────────────────────────────────────────────────────────
   const P: Record<string, string> = {};
   type Img = { scene: SceneName; seed: number; w?: number; h?: number; alt: string };
@@ -141,7 +163,7 @@ async function main() {
     author: string,
     hoursAgo: number,
     body: string,
-    opts: { images?: Img[]; cw?: string; replyTo?: string; quote?: string; card?: Card } = {},
+    opts: { images?: Img[]; cw?: string; replyTo?: string; quote?: string; card?: Card; club?: string } = {},
   ) => {
     const media = [];
     for (const img of opts.images ?? []) media.push({ data: await photo(img.scene, img.seed, img.w, img.h), alt: img.alt });
@@ -152,6 +174,7 @@ async function main() {
         contentWarning: opts.cw ?? null,
         replyToId: opts.replyTo ? P[opts.replyTo] : null,
         quoteOfId: opts.quote ? P[opts.quote] : null,
+        clubId: opts.club ? clubIds[opts.club] : null,
         media,
       },
       { createdAt: ago(hoursAgo) },
@@ -295,6 +318,31 @@ async function main() {
   await editPost(ids.theo, P.theo_edit, {
     body: "Patch notes for v0.4 are up: fixed the bug where chickens could walk through walls (they were very determined). #gamedev",
   });
+
+  // In the clubs.
+  await post("gh1", "maya", 24 * 3, "Welcome! Rule one: if you stopped walking to look at it, it counts.", { club: "golden_hour" });
+  await post("gh2", "june", 23, "Han river, 18:40. The whole city goes quiet for about four minutes. #goldenhour", {
+    club: "golden_hour",
+    images: [{ scene: "city", seed: 1840, alt: "A city skyline in warm evening light, reflected in a wide river." }],
+  });
+  await post("gh3", "ravi", 21, "Why did the photographer break up with the sun? It kept going down on them.", { club: "golden_hour" });
+  await post("gh4", "lena", 6, "East marsh this morning. Twelve minutes of this, then fog.", {
+    club: "golden_hour",
+    images: [
+      { scene: "dunes", seed: 612, alt: "Low sun over reeds, everything the colour of honey." },
+      { scene: "forest", seed: 613, w: 1200, h: 1500, alt: "The same marsh a few minutes later, trees fading into fog." },
+    ],
+  });
+  await post("gh4r", "maya", 5.5, "The second one! That's the whole reason to stay after the good bit.", { replyTo: "gh4" });
+  await post("nb1", "sam", 26, "Overnight proof thread. Tell me your fridge temperature and I'll tell you your bake time.", { club: "night_bakers" });
+  await post("nb1r", "demo", 25, "4°C and I am scared of it", { replyTo: "nb1" });
+  await post("nb1r2", "sam", 24.5, "Twelve hours. Don't be scared. It can't tell.", { replyTo: "nb1r" });
+  await post("nb2", "priya", 2.5, "First loaf that isn't a paperweight. I'm told the crumb is “open”. I'm choosing to hear “good”. #sourdough", {
+    club: "night_bakers",
+    images: [{ scene: "dunes", seed: 733, alt: "Close-up of golden, blistered crust." }],
+  });
+  await post("fb1", "kofi", 11, "Best headway you've ever ridden? Mine is 90 seconds and I think about it weekly.", { club: "frequent_buses" });
+  await post("fb1r", "theo", 10.5, "Two minutes, and I still ran for it. Old habits.", { replyTo: "fb1" });
   console.log(`  ✓ ${Object.keys(P).length} posts`);
 
   // ── Reactions ──────────────────────────────────────────────────────────
@@ -334,6 +382,9 @@ async function main() {
   for (const u of ["maya", "june", "lena"]) await addListMember(ids.demo, photographers, u);
   const transit = await createList(ids.priya, { name: "Transit & bikes", description: "Frequency is freedom.", isPrivate: false });
   for (const u of ["kofi", "priya", "ravi"]) await addListMember(ids.priya, transit, u);
+
+  // A club looking after itself, with a reason anyone can read.
+  await takeOutPost(ids.lena, P.gh3, "Funny, but there's no photo in it.");
 
   // ── A Home someone has tuned ───────────────────────────────────────────
   await followTopic(ids.maya, "transit");

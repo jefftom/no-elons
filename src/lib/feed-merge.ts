@@ -15,6 +15,8 @@ export type FeedEntry = {
   reposterId?: string;
   /** The followed hashtag that brought it into Home. */
   topic?: string;
+  /** The club that brought it into Home. */
+  club?: string;
   pinned?: boolean;
 };
 

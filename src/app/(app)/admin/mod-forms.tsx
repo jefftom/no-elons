@@ -3,7 +3,9 @@
 import { useActionState } from "react";
 import {
   modDismissAction,
+  modRemoveClubAction,
   modRemovePostAction,
+  modRestoreClubAction,
   modRestorePostAction,
   modSuspendAction,
   modUnsuspendAction,
@@ -51,6 +53,35 @@ export function RestorePostForm({ postId }: { postId: string }) {
       <FormMessage state={state} />
       <SubmitButton pendingText="Restoring…" className="btn-outline">
         Restore post
+      </SubmitButton>
+    </form>
+  );
+}
+
+export function RemoveClubForm({ handle, defaultRule }: { handle: string; defaultRule?: string }) {
+  const [state, action] = useActionState(modRemoveClubAction, { ok: true });
+  return (
+    <form action={action} className="flex flex-col gap-2">
+      <input type="hidden" name="handle" value={handle} />
+      <RuleSelect defaultRule={defaultRule} />
+      <NoteInput />
+      <FormMessage state={state} />
+      <SubmitButton pendingText="Removing…" className="btn-danger">
+        Remove club
+      </SubmitButton>
+    </form>
+  );
+}
+
+export function RestoreClubForm({ handle }: { handle: string }) {
+  const [state, action] = useActionState(modRestoreClubAction, { ok: true });
+  return (
+    <form action={action} className="flex flex-col gap-2">
+      <input type="hidden" name="handle" value={handle} />
+      <NoteInput />
+      <FormMessage state={state} />
+      <SubmitButton pendingText="Restoring…" className="btn-outline">
+        Restore club
       </SubmitButton>
     </form>
   );

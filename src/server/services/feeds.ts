@@ -16,9 +16,10 @@ import { KINDS, mentionsAny, type Amount, type FeedSettings, type Kind } from "@
 import type { FeedSource, GridSource, LiveSource } from "@/lib/feed-source";
 import { LIMITS } from "@/lib/limits";
 import { db } from "../db";
-import { bookmarks, follows, likes, listMembers, postHashtags, posts, topicFollows, users } from "../db/schema";
+import { bookmarks, clubMembers, clubs, follows, likes, listMembers, postHashtags, posts, topicFollows, users } from "../db/schema";
 import { AppError } from "../errors";
 import type { FeedItem, FeedPage, PostView, ProfileView, UserSummary } from "../views";
+import { getClub } from "./clubs";
 import { getAmounts, getFeedSettings } from "./feed-settings";
 import { assembleFeed, hydratePosts, type SkeletonRow } from "./hydration";
 import { getList } from "./lists";
@@ -26,6 +27,8 @@ import { getRelationship, hiddenAuthorIds, profileContentHidden } from "./relati
 import { getProfile } from "./users";
 
 const live = () => and(isNull(posts.deletedAt), isNull(posts.removedAt));
+/** What's posted in a club stays with the club, so feeds made of people leave it out. Reposting it is how it travels. */
+const notInClub = () => isNull(posts.clubId);
 const skeletonColumns = { id: posts.id, authorId: posts.authorId, repostOfId: posts.repostOfId };
 
 function hiddenFilter(hidden: Set<string>): SQL | undefined {
@@ -51,7 +54,7 @@ const MAX_HOME_READS = 5;
 
 /**
  * Home: you + everyone you follow, posts and reposts, newest first, minus what
- * you chose to leave out and plus the topics you follow (lib/feed-settings.ts).
+ * you chose to leave out and plus your clubs and topics (lib/feed-settings.ts).
  * Your own posts are always in it. Settings pick posts; they never reorder them.
  */
 export async function homeFeed(
@@ -67,7 +70,7 @@ export async function homeFeed(
   let at = cursor;
 
   for (let read = 0; read < MAX_HOME_READS; read++) {
-    const { rows, tags } = await homeRows(viewerId, { hidden, settings, amounts, cursor: at, since, limit });
+    const { rows, tags, fromClubs } = await homeRows(viewerId, { hidden, settings, amounts, cursor: at, since, limit });
     const slice = rows.slice(0, limit);
     for (const item of await assembleFeed(slice, viewerId, { hidden })) {
       const mine = (item.repostedBy ?? item.post.author).id === viewerId;
@@ -75,7 +78,7 @@ export async function homeFeed(
       if (items.length === limit) return { items, nextCursor: items[limit - 1].key };
       seen.add(item.post.id);
       const tag = tags.get(item.key);
-      items.push(mine ? item : { ...item, why: item.repostedBy ? { kind: "repost" } : tag ? { kind: "topic", tag } : { kind: "follow" } });
+      items.push(mine ? item : { ...item, why: item.repostedBy ? { kind: "repost" } : fromClubs.has(item.key) ? { kind: "club" } : tag ? { kind: "topic", tag } : { kind: "follow" } });
     }
     if (rows.length <= limit) return { items, nextCursor: null };
     at = slice[limit - 1].id;
@@ -115,8 +118,16 @@ type HomeQuery = {
   limit: number;
 };
 
-/** The newest `limit + 1` rows for Home, and which topic let in the ones that aren't from people you follow. */
-async function homeRows(viewerId: string, { hidden, settings, amounts, cursor, since, limit }: HomeQuery): Promise<{ rows: SkeletonRow[]; tags: Map<string, string> }> {
+type HomeRows = {
+  rows: SkeletonRow[];
+  /** Which topic let in the ones that aren't from people you follow. */
+  tags: Map<string, string>;
+  /** The ones a club you're in let in. */
+  fromClubs: Set<string>;
+};
+
+/** The newest `limit + 1` rows for Home. */
+async function homeRows(viewerId: string, { hidden, settings, amounts, cursor, since, limit }: HomeQuery): Promise<HomeRows> {
   const followees = db.select({ id: follows.followeeId }).from(follows).where(eq(follows.followerId, viewerId));
   const people = (amount: Amount) => [...amounts].filter(([, a]) => a === amount).map(([id]) => id);
   const daily = people("daily");
@@ -134,6 +145,7 @@ async function homeRows(viewerId: string, { hidden, settings, amounts, cursor, s
         lt(earlier.id, posts.id),
         isNull(earlier.replyToId),
         isNull(earlier.repostOfId),
+        isNull(earlier.clubId),
         isNull(earlier.deletedAt),
         isNull(earlier.removedAt),
         isKind(earlier, kinds),
@@ -160,6 +172,7 @@ async function homeRows(viewerId: string, { hidden, settings, amounts, cursor, s
         or(
           eq(posts.authorId, viewerId),
           and(
+            notInClub(),
             // Old-Twitter reply rule: only show replies when you follow (or are) the person being replied to.
             settings.replies
               ? or(isNull(posts.replyToId), eq(posts.replyToAuthorId, viewerId), inArray(posts.replyToAuthorId, followees))
@@ -174,11 +187,35 @@ async function homeRows(viewerId: string, { hidden, settings, amounts, cursor, s
     )
     .orderBy(desc(posts.id))
     .limit(limit + 1);
-  if (!settings.topics.length) return { rows: await fromPeople, tags: new Map() };
+
+  // Posts, not replies, from the clubs they let in. Each club is walked newest first and stops when it has enough.
+  const inClubs = db.execute<{ id: string; author_id: string }>(sql`
+    select found.id, found.author_id
+    from ${clubMembers}
+    join ${clubs} on ${clubs.id} = ${clubMembers.clubId} and ${clubs.removedAt} is null
+    cross join lateral (
+      select ${posts.id} as id, ${posts.authorId} as author_id
+      from ${posts}
+      where ${and(
+        eq(posts.clubId, clubMembers.clubId),
+        isNull(posts.replyToId),
+        isNull(posts.takenOutAt),
+        window,
+        // "One post a day" from someone means one, wherever it's posted.
+        daily.length ? notInArray(posts.authorId, daily) : undefined,
+        isKind(posts, kinds),
+      )}
+      order by ${posts.id} desc
+      limit ${limit + 1}
+    ) found
+    where ${clubMembers.userId} = ${viewerId} and ${clubMembers.inHome}
+    order by found.id desc
+    limit ${limit + 1}
+  `);
 
   // Posts, not replies, that carry a topic. Each topic is walked newest first and stops when it has enough.
   // OFFSET 0 keeps Postgres from flattening that walk, which for a busy topic means loading every post it ever had.
-  const fromTopics = db.execute<{ id: string; author_id: string; tag: string }>(sql`
+  const inTopics = db.execute<{ id: string; author_id: string; tag: string }>(sql`
     select distinct on (found.id) found.id, found.author_id, found.tag
     from ${topicFollows}
     cross join lateral (
@@ -204,18 +241,20 @@ async function homeRows(viewerId: string, { hidden, settings, amounts, cursor, s
     order by found.id desc, found.tag
     limit ${limit + 1}
   `);
-  const [own, tagged] = await Promise.all([fromPeople, fromTopics]);
-  const followed = new Set(own.map((r) => r.id));
-  const extra = tagged.filter((r) => !followed.has(r.id));
-  return {
-    rows: [...own, ...extra.map((r) => ({ id: r.id, authorId: r.author_id, repostOfId: null }))]
-      .sort((a, b) => (a.id < b.id ? 1 : -1))
-      .slice(0, limit + 1),
-    tags: new Map(extra.map((r) => [r.id, r.tag])),
-  };
+  const [own, clubbed, tagged] = await Promise.all([fromPeople, inClubs, settings.topics.length ? inTopics : []]);
+  const rows = new Map(own.map((r) => [r.id, r]));
+  const add = <T extends { id: string; author_id: string }>(found: T[]): T[] =>
+    found.filter((r) => {
+      if (rows.has(r.id)) return false;
+      rows.set(r.id, { id: r.id, authorId: r.author_id, repostOfId: null });
+      return true;
+    });
+  const fromClubs = new Set(add([...clubbed]).map((r) => r.id));
+  const tags = new Map(add([...tagged]).map((r) => [r.id, r.tag]));
+  return { rows: [...rows.values()].sort((a, b) => (a.id < b.id ? 1 : -1)).slice(0, limit + 1), tags, fromClubs };
 }
 
-/** Everyone: the public timeline. Original posts only (no replies, no reposts). */
+/** Everyone: the public timeline. Original posts only (no replies, no reposts, nothing from inside clubs). */
 export async function everyoneFeed(
   viewerId: string | null,
   cursor: string | null,
@@ -231,6 +270,7 @@ export async function everyoneFeed(
         live(),
         isNull(posts.replyToId),
         isNull(posts.repostOfId),
+        notInClub(),
         hiddenFilter(hidden),
         cursor ? lt(posts.id, cursor) : undefined,
         since ? gt(posts.id, since) : undefined,
@@ -276,6 +316,7 @@ export async function photosFeed(
         live(),
         sql`${posts.mediaCount} > 0`,
         isNull(posts.repostOfId),
+        notInClub(),
         followees && viewerId ? or(eq(posts.authorId, viewerId), inArray(posts.authorId, followees)) : undefined,
         hiddenFilter(hidden),
         cursor ? lt(posts.id, cursor) : undefined,
@@ -417,6 +458,7 @@ export async function listFeed(listId: string, viewerId: string | null, cursor: 
       and(
         live(),
         inArray(posts.authorId, members),
+        notInClub(),
         or(isNull(posts.replyToId), inArray(posts.replyToAuthorId, members)),
         hiddenFilter(hidden),
         cursor ? lt(posts.id, cursor) : undefined,
@@ -425,6 +467,19 @@ export async function listFeed(listId: string, viewerId: string | null, cursor: 
     .orderBy(desc(posts.id))
     .limit(limit + 1);
   return page(rows, limit, viewerId, hidden);
+}
+
+/** A club's timeline: what its members posted in it, minus replies and what its mods took out. */
+export async function clubFeed(clubId: string, viewerId: string | null, cursor: string | null, limit: number = LIMITS.pageSize): Promise<FeedPage> {
+  const hidden = await hiddenAuthorIds(viewerId);
+  const rows = await db
+    .select(skeletonColumns)
+    .from(posts)
+    .where(and(eq(posts.clubId, clubId), isNull(posts.replyToId), isNull(posts.takenOutAt), live(), hiddenFilter(hidden), cursor ? lt(posts.id, cursor) : undefined))
+    .orderBy(desc(posts.id))
+    .limit(limit + 1);
+  const { items, nextCursor } = await page(rows, limit, viewerId, hidden);
+  return { items: items.map((item) => ({ ...item, inPlace: true })), nextCursor };
 }
 
 function requireViewerId(viewerId: string | null): string {
@@ -463,6 +518,11 @@ export async function loadFeed(source: FeedSource, viewerId: string | null, curs
       return hashtagFeed(source.tag, viewerId, cursor);
     case "search":
       return searchPosts(source.q, viewerId, cursor);
+    case "club": {
+      const club = await getClub(source.club, viewerId);
+      if (!club) throw new AppError("That club isn't available.", "not_found");
+      return clubFeed(club.id, viewerId, cursor);
+    }
     case "list": {
       const list = await getList(source.list, viewerId);
       if (!list) throw new AppError("That list doesn't exist.", "not_found");
@@ -542,14 +602,14 @@ export async function getThread(postId: string, viewerId: string | null, cursor:
           with recursive chain(id, depth) as (
             (select id, 1 from posts
               where reply_to_id = ${postId} and author_id = ${post.author.id}
-                and deleted_at is null and removed_at is null
+                and deleted_at is null and removed_at is null and taken_out_at is null
               order by id limit 1)
             union all
             select next.id, chain.depth + 1 from chain
             cross join lateral (
               select id from posts
               where reply_to_id = chain.id and author_id = ${post.author.id}
-                and deleted_at is null and removed_at is null
+                and deleted_at is null and removed_at is null and taken_out_at is null
               order by id limit 1
             ) next
             where chain.depth < 25
@@ -569,6 +629,7 @@ export async function getThread(postId: string, viewerId: string | null, cursor:
       and(
         eq(posts.replyToId, postId),
         live(),
+        isNull(posts.takenOutAt),
         isNull(users.suspendedAt),
         hiddenFilter(hidden),
         chainIds.length ? notInArray(posts.id, chainIds) : undefined,

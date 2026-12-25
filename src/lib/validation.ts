@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CLUB_HANDLE_RE, RESERVED_CLUB_HANDLES } from "./clubs";
 import { LIMITS, RESERVED_USERNAMES, USERNAME_RE } from "./limits";
 import { RULE_CODES } from "./rules";
 import { charCount, normalizeBody } from "./text";
@@ -82,6 +83,27 @@ export const listSchema = z.object({
   name: trimmed(LIMITS.listNameChars, "List name").min(1, "Give your list a name."),
   description: trimmed(LIMITS.listDescriptionChars, "Description"),
   isPrivate: z.boolean(),
+});
+
+const longText = (max: number, message: string) =>
+  z
+    .string()
+    .transform(normalizeBody)
+    .refine((v) => charCount(v) <= max, message);
+
+export const clubSchema = z.object({
+  name: trimmed(LIMITS.clubNameChars, "Club name").min(1, "Give your club a name."),
+  about: longText(LIMITS.clubAboutChars, `“What it's about” must be ${LIMITS.clubAboutChars} characters or fewer.`),
+  rules: longText(LIMITS.clubRulesChars, `Club rules must be ${LIMITS.clubRulesChars} characters or fewer.`),
+});
+
+export const newClubSchema = clubSchema.extend({
+  handle: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(CLUB_HANDLE_RE, "A club's address is 3–30 characters: letters, numbers and underscores.")
+    .refine((h) => !RESERVED_CLUB_HANDLES.has(h), "That address is reserved. Try another."),
 });
 
 export const passwordChangeSchema = z.object({

@@ -31,6 +31,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { ClubRole } from "../../lib/clubs";
 import type { Amount } from "../../lib/feed-settings";
 import { uuidv7 } from "../../lib/ids";
 
@@ -178,6 +179,71 @@ export const linkPreviews = pgTable(
   (t) => [index("link_previews_url_idx").on(t.url, newest(t.id)), index("link_previews_image_key_idx").on(t.imageKey)],
 );
 
+/**
+ * Clubs: a page, members, and a timeline of their own. Anyone can read one;
+ * only members post in it. The handle is its address, and it never changes.
+ */
+export const clubs = pgTable(
+  "clubs",
+  {
+    id: id(),
+    handle: text("handle").notNull(),
+    name: text("name").notNull(),
+    about: text("about").notNull().default(""),
+    /** The club's own rules, on top of everyone's. */
+    rules: text("rules").notNull().default(""),
+    memberCount: integer("member_count").notNull().default(0),
+    /** Closed by its owner: still there to read, but nobody can join or post. */
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    /** Taken down by NoElons' moderators, for breaking `removalRule`. */
+    removedAt: timestamp("removed_at", { withTimezone: true }),
+    removalRule: text("removal_rule"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("clubs_handle_uq").on(t.handle),
+    index("clubs_size_idx").on(t.memberCount.desc().nullsFirst(), t.id),
+    check("clubs_handle_lower", sql`handle = lower(handle)`),
+  ],
+);
+
+export const clubMembers = pgTable(
+  "club_members",
+  {
+    clubId: uuid("club_id")
+      .notNull()
+      .references(() => clubs.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    role: text("role").$type<ClubRole>().notNull().default("member"),
+    /** Whether they want its posts in Home. Private to them. */
+    inHome: boolean("in_home").notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.clubId, t.userId] }),
+    index("club_members_user_idx").on(t.userId),
+    uniqueIndex("club_members_one_owner_uq").on(t.clubId).where(sql`role = 'owner'`),
+    check("club_members_role", sql`role in ('owner', 'mod', 'member')`),
+  ],
+);
+
+/** People a club's mods removed. They can't rejoin until they're let back in. */
+export const clubBans = pgTable(
+  "club_bans",
+  {
+    clubId: uuid("club_id")
+      .notNull()
+      .references(() => clubs.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.clubId, t.userId] }), index("club_bans_user_idx").on(t.userId)],
+);
+
 export const posts = pgTable(
   "posts",
   {
@@ -194,6 +260,10 @@ export const posts = pgTable(
     quoteOfId: uuid("quote_of_id").references((): AnyPgColumn => posts.id, { onDelete: "set null" }),
     /** A repost is a post row with no body that points at the original (old-Twitter style). */
     repostOfId: uuid("repost_of_id").references((): AnyPgColumn => posts.id, { onDelete: "cascade" }),
+    /** The club it was posted in. A reply is in the same club as the post it answers. */
+    clubId: uuid("club_id").references(() => clubs.id),
+    /** The club's mods took it out of the club. It's still its author's post, on their profile. */
+    takenOutAt: timestamp("taken_out_at", { withTimezone: true }),
     mediaCount: smallint("media_count").notNull().default(0),
     linkPreviewId: uuid("link_preview_id").references(() => linkPreviews.id, { onDelete: "set null" }),
     likeCount: integer("like_count").notNull().default(0),
@@ -218,6 +288,9 @@ export const posts = pgTable(
     index("posts_photos_idx")
       .on(newest(t.id))
       .where(sql`media_count > 0 and repost_of_id is null and deleted_at is null and removed_at is null`),
+    index("posts_club_idx")
+      .on(t.clubId, newest(t.id))
+      .where(sql`club_id is not null and reply_to_id is null and taken_out_at is null`),
     uniqueIndex("posts_one_repost_per_user_uq")
       .on(t.authorId, t.repostOfId)
       .where(sql`repost_of_id is not null`),
@@ -494,6 +567,8 @@ export const reports = pgTable(
     id: id(),
     reporterId: uuid("reporter_id").references(() => users.id, { onDelete: "set null" }),
     postId: uuid("post_id").references(() => posts.id, { onDelete: "cascade" }),
+    /** Set when the club itself was reported. The subject is then its owner. */
+    clubId: uuid("club_id").references(() => clubs.id, { onDelete: "cascade" }),
     subjectUserId: uuid("subject_user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
@@ -522,11 +597,21 @@ export const moderationActionType = pgEnum("moderation_action_type", [
   "grant_role",
   "revoke_role",
   "change_signups",
+  "remove_club",
+  "restore_club",
+  // From here on: done by a club's own mods, in their own club.
+  "club_take_out_post",
+  "club_put_back_post",
+  "club_remove_member",
+  "club_let_back_in",
+  "club_add_mod",
+  "club_remove_mod",
+  "club_new_owner",
 ]);
 
 /**
  * The public transparency log. Every moderator action lands here and is shown
- * on /transparency. Moderators are not named publicly (to protect them from
+ * on /transparency, including what club mods do in their own clubs. Moderators are not named publicly (to protect them from
  * harassment) but the id is kept for internal audit.
  */
 export const moderationActions = pgTable(
@@ -536,6 +621,7 @@ export const moderationActions = pgTable(
     moderatorId: uuid("moderator_id").references(() => users.id, { onDelete: "set null" }),
     action: moderationActionType("action").notNull(),
     postId: uuid("post_id").references(() => posts.id, { onDelete: "set null" }),
+    clubId: uuid("club_id").references(() => clubs.id, { onDelete: "set null" }),
     subjectUserId: uuid("subject_user_id").references(() => users.id, { onDelete: "set null" }),
     /** Snapshot so the log stays readable after the account is gone. */
     subjectUsername: text("subject_username").notNull(),
@@ -543,5 +629,8 @@ export const moderationActions = pgTable(
     publicNote: text("public_note").notNull().default(""),
     createdAt: createdAt(),
   },
-  (t) => [index("moderation_actions_created_idx").on(newest(t.id))],
+  (t) => [
+    index("moderation_actions_created_idx").on(newest(t.id)),
+    index("moderation_actions_club_idx").on(t.clubId, newest(t.id)).where(sql`club_id is not null`),
+  ],
 );

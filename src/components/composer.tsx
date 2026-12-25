@@ -16,6 +16,8 @@ type Props = {
   viewer: { username: string; displayName: string; avatarUrl: string | null; confirmEmail: string | null };
   replyToId?: string;
   quoteOfId?: string;
+  /** Post it in this club. */
+  clubId?: string;
   placeholder?: string;
   autoFocus?: boolean;
   /** After posting, open the new post (used by /compose). Otherwise stay and refresh. */
@@ -71,6 +73,7 @@ function ComposerForm({
   viewer,
   replyToId,
   quoteOfId,
+  clubId,
   placeholder = "What's going on?",
   autoFocus = false,
   openAfterPost = false,
@@ -155,6 +158,7 @@ function ComposerForm({
     if (cw) fd.set("contentWarning", cw);
     if (replyToId) fd.set("replyToId", replyToId);
     if (quoteOfId) fd.set("quoteOfId", quoteOfId);
+    if (clubId) fd.set("clubId", clubId);
     if (preview.dismissed) fd.set("linkPreview", "off");
     for (const f of files) {
       fd.append("media", f.file);

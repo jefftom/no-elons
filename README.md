@@ -14,6 +14,7 @@ The best of old-school Twitter and early Instagram — a chronological timeline,
 - **Photos + posts.** Every profile has a Grid tab; there's a global Photos grid; posts take up to 4 photos with alt text.
 - **Links look good and stay private.** Posts show a preview card, fetched by the server so linked sites never see who's reading.
 - **Old-school Twitter energy.** Replies & self-threads, reposts & quotes, hashtags & trends, Lists, the public "Everyone" timeline, pinned posts, RSS.
+- **Clubs.** A page, members, a timeline and mods for each thing you're into. Anyone can read one, and you choose which reach your Home.
 - **Receipts.** Edits keep a public history. Every moderation action is published in a **transparency log**.
 - **Nice to read.** Scroll as far as you like and Back keeps your place, new posts wait until you ask, and Home tells you when you're all caught up. Press `?` for keyboard shortcuts.
 - **Calm by design.** Private likes, optional hidden counts ("Calm mode"), grouped notifications.
@@ -35,7 +36,7 @@ docker compose up -d db          # Postgres on :5432 (user/pass/db: noelons)
 cp .env.example .env
 npm install
 npm run db:migrate
-npm run db:seed                  # demo people, photos, threads, lists, moderation history
+npm run db:seed                  # demo people, photos, threads, clubs, lists, moderation history
 npm run dev                      # http://localhost:3000
 ```
 

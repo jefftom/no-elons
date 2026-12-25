@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { Plus, RotateCcw, X } from "lucide-react";
 import { followTopicAction, resetFeedAction, saveFeedAction, setAmountAction } from "@/app/actions/feed";
 import { Avatar } from "@/components/avatar";
+import { ClubInHome } from "@/components/club-buttons";
 import { FormMessage } from "@/components/submit-button";
 import { AMOUNT_LABEL, AMOUNTS, describeFeed, isPlainFeed, KINDS, parseHiddenWords, type Amount, type FeedSettings } from "@/lib/feed-settings";
 import type { UserSummary } from "@/server/views";
@@ -41,7 +42,14 @@ function Section({ title, description, children }: { title: string; description?
 
 type Result = { ok: boolean; error?: string };
 
-export function FeedControls({ settings, people, suggestions }: { settings: FeedSettings; people: (UserSummary & { amount: Amount })[]; suggestions: string[] }) {
+type Props = {
+  settings: FeedSettings;
+  people: (UserSummary & { amount: Amount })[];
+  clubs: { id: string; handle: string; name: string; inHome: boolean }[];
+  suggestions: string[];
+};
+
+export function FeedControls({ settings, people, clubs, suggestions }: Props) {
   const saved = { ...settings, hiddenWords: settings.hiddenWords.join("\n") };
   const [switches, setSwitches] = useState<Record<Switch, boolean>>(settings);
   const [words, setWords] = useState(saved.hiddenWords);
@@ -52,7 +60,8 @@ export function FeedControls({ settings, people, suggestions }: { settings: Feed
   // The rules as they'd be if you saved now, so you can see what a switch does before you commit to it.
   const draft: FeedSettings = { ...settings, ...pick(switches), hiddenWords: parseHiddenWords(words) };
   const changed = SWITCHES.some((g) => g.items.some((i) => switches[i.key] !== settings[i.key])) || draft.hiddenWords.join("\n") !== saved.hiddenWords;
-  const plain = isPlainFeed(settings, people);
+  const clubNames = clubs.filter((c) => c.inHome).map((c) => c.name);
+  const plain = isPlainFeed(settings, people, clubNames);
 
   function run(at: "topics" | "rules" | "people", action: () => Promise<Result>, done?: () => void) {
     setResult(undefined);
@@ -76,7 +85,7 @@ export function FeedControls({ settings, people, suggestions }: { settings: Feed
             {changed ? "What Home will be" : "What’s in your Home"}
           </h2>
           <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-[15px]" aria-live="polite">
-            {describeFeed(draft, people).map((line) => (
+            {describeFeed(draft, people, clubNames).map((line) => (
               <li key={line} className="break-words">
                 {line}
               </li>
@@ -140,6 +149,30 @@ export function FeedControls({ settings, people, suggestions }: { settings: Feed
           </div>
         ) : null}
         <div className="mt-3 empty:hidden">{message("topics")}</div>
+      </Section>
+
+      <Section title="Clubs" description={clubs.length ? "Choose which of your clubs post into Home. The rest are still there when you visit them." : "Join a club and you can have its posts in Home too."}>
+        {clubs.length ? (
+          <ul className="flex flex-col gap-4">
+            {clubs.map((c) => (
+              <li key={c.id}>
+                <ClubInHome
+                  club={c}
+                  inHome={c.inHome}
+                  label={
+                    <Link href={`/clubs/${c.handle}`} dir="auto" className="block truncate font-semibold hover:underline">
+                      {c.name}
+                    </Link>
+                  }
+                />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <Link href="/clubs" className="btn-outline">
+            Find a club
+          </Link>
+        )}
       </Section>
 
       <form
@@ -224,13 +257,13 @@ export function FeedControls({ settings, people, suggestions }: { settings: Feed
       </Section>
 
       {!plain ? (
-        <Section title="Start over" description="Clears everything on this page. You keep following the same people.">
+        <Section title="Start over" description="Clears everything on this page. You keep following the same people, and stay in your clubs.">
           <button
             type="button"
             disabled={pending}
             className="btn-outline"
             onClick={() => {
-              if (!window.confirm("Go back to the plain Home? This clears your topics, hidden words and every choice on this page.")) return;
+              if (!window.confirm("Go back to the plain Home? This clears your topics, hidden words and every choice on this page, and keeps your clubs’ posts out of Home.")) return;
               run("rules", resetFeedAction, () => {
                 setSwitches({ reposts: true, replies: true, text: true, photos: true, links: true });
                 setWords("");
