@@ -20,6 +20,9 @@ export const LIMITS = {
   peoplePerInvite: 100,
 } as const;
 
+/** Hashtags, as the tokenizer reads them (see text.ts). */
+export const MAX_TAG_CHARS = 64;
+
 /** Username rules: what we accept at signup. */
 export const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
 

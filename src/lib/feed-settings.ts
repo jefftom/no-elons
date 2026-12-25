@@ -5,7 +5,7 @@
  * always newest first (see the Charter). `describeFeed` puts the current rules
  * into words, so nobody has to guess why they see what they see.
  */
-import { MAX_TAG_CHARS } from "./feed-source";
+import { MAX_TAG_CHARS } from "./limits";
 import { tokenize } from "./text";
 
 /** How much of one person to show: everything, everything but reposts, or their first post each day (UTC). */

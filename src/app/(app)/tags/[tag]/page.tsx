@@ -7,7 +7,7 @@ import { getViewerInfo } from "@/server/auth/viewer";
 import { followsTopic } from "@/server/services/feed-settings";
 import { hashtagFeed } from "@/server/services/feeds";
 import { parseTopic } from "@/lib/feed-settings";
-import { MAX_TAG_CHARS } from "@/lib/feed-source";
+import { MAX_TAG_CHARS } from "@/lib/limits";
 import { parseCursor } from "@/lib/ids";
 import { shareCard } from "@/lib/share";
 
