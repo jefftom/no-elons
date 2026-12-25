@@ -191,6 +191,8 @@ erDiagram
   users ||--o{ notifications : receives
   users ||--o{ lists : owns
   lists ||--o{ list_members : has
+  users }o--o{ clubs : "club_members / club_bans"
+  clubs |o--o{ posts : "posted in"
   posts ||--o{ post_media : has
   posts ||--o{ post_revisions : "edit history"
   posts ||--o{ post_hashtags : indexes
@@ -231,6 +233,7 @@ Conventions:
 | Everyone (public timeline) | partial `posts (id DESC) WHERE live` |
 | Photos grid | partial `posts (id DESC) WHERE media_count > 0 AND repost_of_id IS NULL AND live` |
 | Thread replies | `posts (reply_to_id, id)` |
+| A club's timeline, and clubs in Home | partial `posts (club_id, id DESC) WHERE it's a post, not a reply, and not taken out` |
 | Hashtag pages | `post_hashtags (tag, post_id DESC)` |
 | Trends (24h window) | `post_hashtags (created_at)` |
 | "Do I follow X?" (home + fan-out) | unique `follows (follower_id, followee_id)` |
@@ -283,15 +286,37 @@ first.
 | --- | --- |
 | Reposts, replies, and kinds of post (text, photos, links) | The skeleton query. A repost counts as the kind of post it shares |
 | How much of one person (`follows.amount`): everything, no reposts, or one post a day | The skeleton query. "One a day" is their first post of the UTC day, so what you see doesn't change as they post more |
-| Topics (`topic_follows`): posts with a hashtag, from anyone, but not replies | A second skeleton query, merged by id. It walks `post_hashtags` once per topic, newest first, and stops when it has enough |
+| Topics (`topic_follows`): posts with a hashtag, from anyone, but not replies | A third, in the same way. It walks `post_hashtags` once per topic, newest first, and stops when it has enough |
+| Clubs (`club_members.in_home`): what's posted in them, but not replies | A second skeleton query, merged by id. It walks each club's timeline, newest first, and stops when it has enough |
 | Hidden words | After hydration, against everything the post shows: text, warning, photo descriptions, link card and quote. If that empties more than half a page, `homeFeed` reads further, up to five times |
 
 - Your own posts always show, and nobody else can see your choices. They're in your data export.
-- Every row carries `why` (a follow, a repost or a topic), which the post's menu shows in a sentence.
+- Every row carries `why` (a follow, a repost, a club or a topic), which the post's menu shows in a sentence.
 - Measured on 300,000 posts and 300 follows: 7 ms for the plain Home, under 20 ms with any one kind of choice, and about
-  40 ms when hidden words match nearly everything.
+  40 ms when hidden words match nearly everything. It's 9 ms for someone in 100 clubs. The slowest case found is
+  60 ms: a photos-only Home that includes a club with 60,000 posts and no photos.
 - Indexes for "newest first" must be declared with `newest()` in `schema.ts`. Drizzle's own `.desc()` adds `NULLS LAST`,
   which can't serve `ORDER BY id DESC`. A test checks for it.
+
+### Clubs
+
+A club (`services/clubs.ts`) is a page, members, a timeline and its own mods. Like everything else here, it can be read by
+anyone. Only members can post or reply in it.
+
+- **A club post stays with its club.** `posts.club_id` says where it was posted, and a reply takes the club of the post it
+  answers. Feeds made of people (followers' Homes, Everyone, Photos, lists) leave club posts out with `notInClub()`, so
+  joining a club never floods the people who follow you. They're still on the author's profile and in search and hashtags,
+  with the club's name on the card. Reposting one is how it travels.
+- **Club mods decide what belongs in the club, not on NoElons.** Taking a post out sets `taken_out_at`: it leaves the club's
+  timeline and conversations, stays on its author's profile, and says so there. Removing it from NoElons is still a job for
+  moderators, with a public rule. A removed member can read the club but can't rejoin until they're let back in (`club_bans`).
+- **Whatever club mods do is logged** in `moderation_actions` with the club's id. It shows on `/transparency` and on the
+  club's own page, `/clubs/[handle]/log`. Only changes to who runs the club name anyone.
+- **Membership is semi-private.** Everyone sees who runs a club and how many people are in it. Only members see who the
+  others are, and profiles don't list clubs.
+- **One owner, always.** A partial unique index allows only one, changes lock the club's row, and deleting your account hands
+  your clubs to the mod (or else the member) who has been there longest, or closes them if nobody's left.
+- Moderators can take a whole club down. Its page and its name go, and its posts stay with the people who wrote them.
 
 ### Optional feeds (roadmap)
 
@@ -312,6 +337,7 @@ matter the page size:
 3. quoted posts, recursively hydrated **one level** deep (one query plus its own constant set)
 4. usernames of reply-to authors (one query)
 5. the viewer's likes, reposts, and bookmarks for those ids (three small queries)
+6. the clubs the posts are in, and the viewer's role in each (two small queries, only when there are any)
 
 It also decides **visibility state** (`ok | deleted | removed | unavailable`). Unavailable covers suspended authors and
 anyone in the viewer's block/mute set. Components render tombstones instead of content, and feeds drop non-`ok` items.

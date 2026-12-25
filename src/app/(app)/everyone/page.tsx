@@ -13,7 +13,7 @@ export default async function EveryonePage({ searchParams }: { searchParams: Pro
   const page = await everyoneFeed(viewer?.id ?? null, cursor);
   return (
     <>
-      <PageHeader title="Everyone" subtitle="Every new post on NoElons, as it happens" />
+      <PageHeader title="Everyone" subtitle="Every new post outside clubs, as it happens" />
       <Feed
         page={page}
         source={{ feed: "everyone" }}

@@ -11,8 +11,9 @@
  * regardless of page size (no N+1).
  */
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { runsClub } from "@/lib/clubs";
 import { db } from "../db";
-import { bookmarks, likes, linkPreviews, postMedia, posts, users } from "../db/schema";
+import { bookmarks, clubMembers, clubs, likes, linkPreviews, postMedia, posts, users } from "../db/schema";
 import { mediaUrl } from "../storage";
 import { toLinkView, toUserSummary, type FeedItem, type MediaView, type PostState, type PostView, type UserSummary } from "../views";
 import { hiddenAuthorIds } from "./relationships";
@@ -45,9 +46,10 @@ export async function hydratePosts(
 
   const quoteIds = depth === 0 ? rows.map((r) => r.post.quoteOfId).filter((x): x is string => !!x) : [];
   const replyAuthorIds = rows.map((r) => r.post.replyToAuthorId).filter((x): x is string => !!x);
+  const clubIds = [...new Set(rows.map((r) => r.post.clubId).filter((x): x is string => !!x))];
   const linkIds = rows.map((r) => r.post.linkPreviewId).filter((x): x is string => !!x);
 
-  const [mediaRows, quoteViews, replyAuthors, linkRows, likedRows, repostRows, bookmarkRows] = await Promise.all([
+  const [mediaRows, quoteViews, replyAuthors, linkRows, likedRows, repostRows, bookmarkRows, clubRows, roleRows] = await Promise.all([
     db.select().from(postMedia).where(inArray(postMedia.postId, unique)).orderBy(asc(postMedia.postId), asc(postMedia.position)),
     hydratePosts(quoteIds, viewerId, { hidden, depth: depth + 1, reveal: options.reveal }),
     replyAuthorIds.length
@@ -69,6 +71,15 @@ export async function hydratePosts(
           .from(bookmarks)
           .where(and(eq(bookmarks.userId, viewerId), inArray(bookmarks.postId, unique)))
       : Promise.resolve([]),
+    clubIds.length
+      ? db.select({ id: clubs.id, handle: clubs.handle, name: clubs.name, closedAt: clubs.closedAt }).from(clubs).where(and(inArray(clubs.id, clubIds), isNull(clubs.removedAt)))
+      : Promise.resolve([]),
+    viewerId && clubIds.length
+      ? db
+          .select({ clubId: clubMembers.clubId, role: clubMembers.role })
+          .from(clubMembers)
+          .where(and(eq(clubMembers.userId, viewerId), inArray(clubMembers.clubId, clubIds)))
+      : Promise.resolve([]),
   ]);
 
   const mediaByPost = new Map<string, MediaView[]>();
@@ -87,6 +98,8 @@ export async function hydratePosts(
   }
   const replyAuthorName = new Map(replyAuthors.map((u) => [u.id, u.username]));
   const links = new Map(linkRows.map((l) => [l.id, toLinkView(l)]));
+  const clubById = new Map(clubRows.map((c) => [c.id, c]));
+  const roles = new Map(roleRows.map((r) => [r.clubId, r.role]));
   const liked = new Set(likedRows.map((r) => r.postId));
   const reposted = new Set(repostRows.map((r) => r.postId));
   const bookmarked = new Set(bookmarkRows.map((r) => r.postId));
@@ -103,6 +116,7 @@ export async function hydratePosts(
       quote = q && q.state === "ok" ? q : "unavailable";
     }
 
+    const club = post.clubId ? clubById.get(post.clubId) : undefined;
     const visible = state === "ok" || (options.reveal === true && state !== "deleted");
     out.set(post.id, {
       id: post.id,
@@ -120,6 +134,17 @@ export async function hydratePosts(
           }
         : null,
       threadRootId: post.threadRootId,
+      club: club
+        ? {
+            id: club.id,
+            handle: club.handle,
+            name: club.name,
+            takenOut: !!post.takenOutAt,
+            closed: !!club.closedAt,
+            joined: roles.has(club.id),
+            canModerate: runsClub(roles.get(club.id)),
+          }
+        : null,
       quote: visible ? quote : null,
       media: visible ? (mediaByPost.get(post.id) ?? []) : [],
       link: (visible && post.linkPreviewId && links.get(post.linkPreviewId)) || null,

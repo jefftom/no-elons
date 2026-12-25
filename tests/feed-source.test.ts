@@ -24,6 +24,7 @@ describe("parseFeedSource", () => {
       { feed: "tag", tag: "café" },
       { feed: "search", q: `"exact phrase" -not & more=1` },
       { feed: "list", list: uuidv7() },
+      { feed: "club", club: "night_bakers" },
       { feed: "photos" },
       { feed: "photos-following" },
       { feed: "grid", user: "maya" },
@@ -32,7 +33,7 @@ describe("parseFeedSource", () => {
   });
 
   it("rejects anything else", () => {
-    for (const q of ["", "feed=", "feed=admin", "feed=profile", "feed=profile&user=../x", "feed=list&list=1", "feed=tag", "feed=search&q=+", "feed=__proto__"]) {
+    for (const q of ["", "feed=", "feed=admin", "feed=profile", "feed=profile&user=../x", "feed=list&list=1", "feed=club", "feed=club&club=../x", "feed=tag", "feed=search&q=+", "feed=__proto__"]) {
       expect(parse(q), q).toBeNull();
     }
   });

@@ -10,19 +10,20 @@ import { dbAvailable, makeUser, png, truncateAll } from "./helpers";
 
 describe("feed rules in words", () => {
   it("says what the plain Home is", () => {
-    expect(isPlainFeed(PLAIN_FEED, [])).toBe(true);
-    expect(describeFeed(PLAIN_FEED, [])).toEqual(["Posts from people you follow, and nothing else.", "Newest first. Nobody can pay to be in it, and nobody else can change it."]);
+    expect(isPlainFeed(PLAIN_FEED, [], [])).toBe(true);
+    expect(describeFeed(PLAIN_FEED, [], [])).toEqual(["Posts from people you follow, and nothing else.", "Newest first. Nobody can pay to be in it, and nobody else can change it."]);
   });
 
   it("lists every rule that's on, and shortens long lists", () => {
     const settings = { ...PLAIN_FEED, reposts: false, links: false, topics: ["birding", "transit"], hiddenWords: ["a", "b", "c", "d", "e"] };
-    const lines = describeFeed(settings, [
-      { username: "ana", amount: "daily" },
-      { username: "bo", amount: "no_reposts" },
-      { username: "cy", amount: "no_reposts" },
-    ]);
-    expect(isPlainFeed(settings, [])).toBe(false);
-    expect(isPlainFeed(PLAIN_FEED, [{ username: "ana", amount: "daily" }])).toBe(false);
+    const people = [
+      { username: "ana", amount: "daily" as const },
+      { username: "bo", amount: "no_reposts" as const },
+      { username: "cy", amount: "no_reposts" as const },
+    ];
+    const lines = describeFeed(settings, people, []);
+    expect(isPlainFeed(settings, [], [])).toBe(false);
+    expect(isPlainFeed(PLAIN_FEED, [{ username: "ana", amount: "daily" }], [])).toBe(false);
     expect(lines).toEqual([
       "Posts from people you follow, plus anything tagged #birding or #transit.",
       "No reposts or posts with a link.",
@@ -31,6 +32,11 @@ describe("feed rules in words", () => {
       "Nothing that mentions “a”, “b”, “c” or 2 more.",
       "Newest first. Nobody can pay to be in it, and nobody else can change it.",
     ]);
+    expect(isPlainFeed(PLAIN_FEED, [], ["Night Bakers"])).toBe(false);
+    expect(describeFeed(PLAIN_FEED, [], ["Night Bakers"])[0]).toBe("Posts from people you follow, plus what’s posted in Night Bakers.");
+    expect(describeFeed(settings, [], ["Night Bakers", "Tram Fans"])[0]).toBe(
+      "Posts from people you follow, plus what’s posted in Night Bakers and Tram Fans, and anything tagged #birding or #transit.",
+    );
   });
 
   it("reads topics the way posts do", () => {

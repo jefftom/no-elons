@@ -64,6 +64,13 @@
       "when": 1798187243602,
       "tag": "0008_profile_image_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798188424577,
+      "tag": "0009_clubs",
+      "breakpoints": true
     }
   ]
 }

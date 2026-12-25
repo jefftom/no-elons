@@ -4,13 +4,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Feather } from "lucide-react";
 
-/** The phone's floating "new post" button. Pages that end in a form for writing don't get one: it would cover the send button. */
+/** The phone's floating "new post" button. In a club, it posts there. Pages with buttons down the right-hand side don't get one: it would cover them. */
 export function ComposeButton() {
   const pathname = usePathname() ?? "/";
-  if (pathname === "/compose" || pathname.startsWith("/p/")) return null;
+  const [, club, page] = /^\/clubs\/([a-z0-9_]+)(\/.*)?$/.exec(pathname) ?? [];
+  if (pathname === "/compose" || pathname.startsWith("/p/") || pathname === "/clubs/new" || page === "/edit" || page === "/people") return null;
   return (
     <Link
-      href="/compose"
+      href={club ? `/compose?club=${club}` : "/compose"}
       aria-label="New post"
       className="fixed bottom-[72px] right-4 z-40 grid size-14 place-items-center rounded-full bg-accent text-accent-ink shadow-card sm:hidden"
     >

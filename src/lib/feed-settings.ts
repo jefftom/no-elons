@@ -31,7 +31,7 @@ export const MAX_HIDDEN_WORDS = 100;
 export const HIDDEN_WORD_CHARS = 50;
 
 /** Why a post is in Home. */
-export type Why = { kind: "follow" } | { kind: "repost" } | { kind: "topic"; tag: string };
+export type Why = { kind: "follow" } | { kind: "repost" } | { kind: "topic"; tag: string } | { kind: "club" };
 
 /** "#Birding" or "birding" → "birding". Null if it couldn't be a hashtag. */
 export function parseTopic(input: string): string | null {
@@ -78,14 +78,17 @@ const some = (items: string[], word: "and" | "or" = "and") => list(items.length 
 
 export type LimitedPerson = { username: string; amount: Amount };
 
-export const isPlainFeed = (s: FeedSettings, people: LimitedPerson[]) =>
-  s.reposts && s.replies && KINDS.every((k) => s[k]) && !s.hiddenWords.length && !s.topics.length && !people.length;
+/** `clubs` are the names of the clubs whose posts they let in. */
+export const isPlainFeed = (s: FeedSettings, people: LimitedPerson[], clubs: string[]) =>
+  s.reposts && s.replies && KINDS.every((k) => s[k]) && !s.hiddenWords.length && !s.topics.length && !people.length && !clubs.length;
 
 /** The rules behind someone's Home right now, one plain sentence each. */
-export function describeFeed(s: FeedSettings, people: LimitedPerson[]): string[] {
-  const out = [
-    s.topics.length ? `Posts from people you follow, plus anything tagged ${some(s.topics.map((t) => `#${t}`), "or")}.` : "Posts from people you follow, and nothing else.",
+export function describeFeed(s: FeedSettings, people: LimitedPerson[], clubs: string[]): string[] {
+  const extra = [
+    ...(clubs.length ? [`what’s posted in ${some(clubs)}`] : []),
+    ...(s.topics.length ? [`anything tagged ${some(s.topics.map((t) => `#${t}`), "or")}`] : []),
   ];
+  const out = [`Posts from people you follow, ${extra.length ? `plus ${extra.join(", and ")}` : "and nothing else"}.`];
   const left = [
     ...(s.reposts ? [] : ["reposts"]),
     ...(s.replies ? [] : ["replies"]),

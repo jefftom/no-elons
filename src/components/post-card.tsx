@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { Hash, Pin, Repeat2, ShieldCheck } from "lucide-react";
+import { Hash, Pin, Repeat2, ShieldCheck, Users } from "lucide-react";
 import { editWindowOpen } from "@/lib/limits";
 import { ruleTitle } from "@/lib/rules";
-import type { FeedItem, PostView, UserSummary } from "@/server/views";
+import type { FeedItem, PostClub, PostView, UserSummary } from "@/server/views";
 import { Avatar } from "./avatar";
 import { LinkCard, LinkLine } from "./link-card";
 import { MediaGrid } from "./media-grid";
@@ -33,6 +33,24 @@ function AuthorLine({ post }: { post: PostView }) {
       <RoleBadge role={post.author.role} />
       <span className="truncate text-muted">@{post.author.username}</span>
     </span>
+  );
+}
+
+/** Which club a post is in, above the post. */
+function ClubLine({ club, className = "" }: { club: PostClub; className?: string }) {
+  return (
+    <div className={`flex items-center gap-1.5 text-[13px] font-semibold text-muted ${className}`}>
+      <Users size={14} className="shrink-0" />
+      <Link href={`/clubs/${club.handle}`} className="pointer-events-auto min-w-0 truncate hover:underline">
+        {club.takenOut ? (
+          <>
+            Taken out of <bdi>{club.name}</bdi> by its mods
+          </>
+        ) : (
+          <bdi>{club.name}</bdi>
+        )}
+      </Link>
+    </div>
   );
 }
 
@@ -120,7 +138,7 @@ type CardProps = {
 };
 
 export function PostCard({ item, viewer, variant = "feed", threadLine = false }: CardProps) {
-  const { post, repostedBy, pinned, why } = item;
+  const { post, repostedBy, pinned, why, inPlace = false } = item;
   if (post.state !== "ok") return <Tombstone post={post} />;
 
   const isOwn = viewer?.id === post.author.id;
@@ -135,6 +153,8 @@ export function PostCard({ item, viewer, variant = "feed", threadLine = false }:
       signedIn={!!viewer}
       isModerator={viewer?.role === "moderator" || viewer?.role === "admin"}
       why={why}
+      club={post.club}
+      inPlace={inPlace}
       reposter={why && repostedBy ? { id: repostedBy.id, username: repostedBy.username } : undefined}
     />
   );
@@ -173,6 +193,7 @@ export function PostCard({ item, viewer, variant = "feed", threadLine = false }:
   if (variant === "focus") {
     return (
       <article className="post-row scroll-mt-[72px] border-b border-line px-4 pt-3 pb-1" id={post.id} data-post={post.id} tabIndex={-1}>
+        {post.club ? <ClubLine club={post.club} className="mb-2" /> : null}
         <header className="flex items-center gap-3">
           <Link href={`/@${post.author.username}`}>
             <Avatar user={post.author} size={48} />
@@ -247,6 +268,7 @@ export function PostCard({ item, viewer, variant = "feed", threadLine = false }:
             </Link>
           </div>
         ) : null}
+        {post.club && !inPlace ? <ClubLine club={post.club} className="mb-1 ml-[30px]" /> : null}
         {why?.kind === "topic" ? (
           <div className="mb-1 ml-[30px] flex items-center gap-1.5 text-[13px] font-semibold text-muted">
             <Hash size={14} className="shrink-0" />

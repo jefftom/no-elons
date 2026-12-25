@@ -32,7 +32,9 @@ Start with `docs/ARCHITECTURE.md` (system design) and `docs/PRODUCT.md` (what we
 - Feeds are reverse-chronological by UUIDv7 id. Don't add ranking.
 - What members choose for their own Home lives in `lib/feed-settings.ts`. Settings decide which posts get in, never their
   order. A new one needs a sentence in `describeFeed`, so the rules people read stay complete.
-- Moderation actions must write to `moderation_actions` (the public log).
+- Posts in a club stay with it. A feed made of people needs `notInClub()` (`services/feeds.ts`), and a feed of a club must leave
+  out what its mods took out (`taken_out_at`). See "Clubs" in the architecture doc.
+- Moderation actions must write to `moderation_actions` (the public log). That includes what club mods do in their own clubs.
 - Rule codes in `src/lib/rules.ts` are stable ids — append, never renumber or rename.
 - Likes and bookmarks are private to their owner.
 

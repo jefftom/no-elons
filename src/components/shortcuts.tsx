@@ -51,6 +51,7 @@ const HELP: Array<{ title: string; keys: Array<[string[], string]> }> = [
       [["n"], "New post"],
       [["g", "h"], "Home"],
       [["g", "e"], "Everyone"],
+      [["g", "c"], "Clubs"],
       [["g", "p"], "Photos"],
       [["g", "n"], "Notifications"],
       [["g", "b"], "Bookmarks"],
@@ -59,7 +60,7 @@ const HELP: Array<{ title: string; keys: Array<[string[], string]> }> = [
   },
 ];
 
-const GO: Record<string, string> = { h: "/", e: "/everyone", p: "/photos", n: "/notifications", b: "/bookmarks" };
+const GO: Record<string, string> = { h: "/", e: "/everyone", c: "/clubs", p: "/photos", n: "/notifications", b: "/bookmarks" };
 
 const rows = () => [...document.querySelectorAll<HTMLElement>("main .post-row")];
 const focusedRow = () => document.activeElement?.closest<HTMLElement>(".post-row") ?? null;

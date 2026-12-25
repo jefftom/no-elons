@@ -29,6 +29,8 @@ export default async function PostPage({ params, searchParams }: Props) {
   const thread = await getThread(id, viewer?.id ?? null, cursor);
   if (!thread) notFound();
   const { ancestors, post, selfThread, replies, nextCursor } = thread;
+  // A post that was taken out of its club is on its own now, so anyone can reply to it.
+  const club = post.club && !post.club.takenOut ? post.club : null;
 
   return (
     <>
@@ -56,7 +58,24 @@ export default async function PostPage({ params, searchParams }: Props) {
       ) : null}
 
       <div id="reply">
-        {viewer && post.state === "ok" ? (
+        {post.state === "ok" && club && (club.closed || (viewer && !club.joined)) ? (
+          <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 text-[15px]">
+            <span className="min-w-0 text-muted">
+              {club.closed ? (
+                <>
+                  <bdi>{club.name}</bdi> is closed, so nobody can reply.
+                </>
+              ) : (
+                <>
+                  Only people in <bdi>{club.name}</bdi> can reply here.
+                </>
+              )}
+            </span>
+            <Link href={`/clubs/${club.handle}`} className="btn-outline shrink-0">
+              See the club
+            </Link>
+          </div>
+        ) : viewer && post.state === "ok" ? (
           <div className="border-b border-line">
             <Composer viewer={viewer} replyToId={post.id} placeholder={`Reply to @${post.author.username}`} />
           </div>

@@ -61,11 +61,14 @@ export async function createPostAction(fd: FormData): Promise<ActionResult<{ pos
     }
     const replyToId = str(fd, "replyToId") || null;
     const quoteOfId = str(fd, "quoteOfId") || null;
+    const clubId = str(fd, "clubId") || null;
+    if (clubId && !isUuid(clubId)) throw new AppError("That club isn't available.", "not_found");
     const postId = await createPost(viewer.id, {
       body: str(fd, "body"),
       contentWarning: str(fd, "contentWarning"),
       replyToId: replyToId ? requireId(replyToId) : null,
       quoteOfId: quoteOfId ? requireId(quoteOfId) : null,
+      clubId,
       media,
     });
     if (str(fd, "linkPreview") !== "off") await addLinkPreview(postId);

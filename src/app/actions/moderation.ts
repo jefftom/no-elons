@@ -10,8 +10,10 @@ import { rateLimit, LIMITS_PER_ACTION } from "@/server/rate-limit";
 import {
   alertModerators,
   dismissReport,
+  removeClub,
   removePost,
   reportContent,
+  restoreClub,
   restorePost,
   suspendUser,
   unsuspendUser,
@@ -27,9 +29,10 @@ export async function reportAction(_prev: ActionResult, fd: FormData): Promise<A
     if (!rl.ok) throw new AppError("You've sent a lot of reports. Thank you — please try again later.", "rate_limited");
     const postId = str(fd, "postId");
     const userId = str(fd, "userId");
+    const clubId = str(fd, "clubId");
     const { urgent } = await reportContent(
       viewer.id,
-      { postId: isUuid(postId) ? postId : null, userId: isUuid(userId) ? userId : null },
+      { postId: isUuid(postId) ? postId : null, userId: isUuid(userId) ? userId : null, clubId: isUuid(clubId) ? clubId : null },
       { rule: str(fd, "rule"), details: str(fd, "details") },
     );
     if (urgent && canSendEmail()) after(() => alertModerators().catch((err) => console.error("[urgent report]", (err as Error).message)));
@@ -56,6 +59,22 @@ export async function modRestorePostAction(_prev: ActionResult, fd: FormData): P
   return guarded(async () => {
     const mod = await requireModerator();
     await restorePost(mod.id, id(fd, "postId"), str(fd, "note"));
+    refresh();
+  });
+}
+
+export async function modRemoveClubAction(_prev: ActionResult, fd: FormData): Promise<ActionResult> {
+  return guarded(async () => {
+    const mod = await requireModerator();
+    await removeClub(mod.id, str(fd, "handle"), str(fd, "rule"), str(fd, "note"));
+    refresh();
+  });
+}
+
+export async function modRestoreClubAction(_prev: ActionResult, fd: FormData): Promise<ActionResult> {
+  return guarded(async () => {
+    const mod = await requireModerator();
+    await restoreClub(mod.id, str(fd, "handle"), str(fd, "note"));
     refresh();
   });
 }

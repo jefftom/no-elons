@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Ban, CircleHelp, Flag, Hash, Link2, MoreHorizontal, Pencil, Pin, PinOff, Repeat2, Shield, Trash2, VolumeX } from "lucide-react";
+import { Ban, CircleHelp, CircleMinus, CirclePlus, Flag, Hash, Link2, MoreHorizontal, Pencil, Pin, PinOff, Repeat2, Shield, Trash2, Users, VolumeX } from "lucide-react";
+import { putBackPostAction, setClubInHomeAction, takeOutPostAction } from "@/app/actions/clubs";
 import { followTopicAction, setAmountAction } from "@/app/actions/feed";
 import { deletePostAction, pinPostAction } from "@/app/actions/posts";
 import { blockAction, muteAction } from "@/app/actions/social";
 import type { FeedEntry } from "@/lib/feed-merge";
 import type { Why } from "@/lib/feed-settings";
+import type { PostClub } from "@/server/views";
 import { useFeed } from "./infinite";
 
 type Props = {
@@ -22,6 +24,9 @@ type Props = {
   /** In Home: what let this post in, and who shared it if it's a repost. */
   why?: Why;
   reposter?: { id: string; username: string };
+  club?: PostClub | null;
+  /** Shown on the club's own page. */
+  inPlace?: boolean;
 };
 
 export function PostMenu(props: Props) {
@@ -58,7 +63,14 @@ export function PostMenu(props: Props) {
     });
   }
 
-  const { why, reposter } = props;
+  function takeOut(club: PostClub) {
+    const note = window.prompt(`Take this post out of ${club.name}? It stays on @${props.authorUsername}'s profile. You can say why, for the public log (optional):`);
+    // Null means they pressed Cancel. An empty box is a yes without a reason.
+    if (note === null) return;
+    run(null, () => takeOutPostAction(props.postId, note), props.inPlace || why?.kind === "club" ? thisPost : undefined);
+  }
+
+  const { why, reposter, club } = props;
   const item = "flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm font-semibold hover:bg-surface-2";
 
   return (
@@ -80,14 +92,21 @@ export function PostMenu(props: Props) {
               <Link href="/settings/feed" className="flex gap-2.5 px-3.5 py-2.5 text-left text-sm hover:bg-surface-2">
                 <CircleHelp size={16} className="mt-0.5 shrink-0 text-muted" />
                 <span className="min-w-0 break-words">
-                  In your Home because you follow{" "}
-                  <strong>{why.kind === "topic" ? `#${why.tag}` : `@${reposter?.username ?? props.authorUsername}`}</strong>
+                  In your Home because you{why.kind === "club" ? "’re in" : " follow"}{" "}
+                  <strong>
+                    {why.kind === "topic" ? `#${why.tag}` : why.kind === "club" ? <bdi>{club?.name}</bdi> : `@${reposter?.username ?? props.authorUsername}`}
+                  </strong>
                   {why.kind === "repost" ? ", who reposted it" : ""}. <span className="font-semibold text-accent">Change your feed</span>
                 </span>
               </Link>
               {why.kind === "topic" ? (
                 <button type="button" className={item} onClick={() => run(null, () => followTopicAction(why.tag, false), (e) => e.topic === why.tag)}>
                   <Hash size={16} className="shrink-0" /> <span className="min-w-0 truncate">Unfollow #{why.tag}</span>
+                </button>
+              ) : null}
+              {why.kind === "club" && club ? (
+                <button type="button" className={item} onClick={() => run(null, () => setClubInHomeAction(club.id, false), (e) => e.club === club.id)}>
+                  <Users size={16} /> Keep this club out of Home
                 </button>
               ) : null}
               {reposter ? (
@@ -154,6 +173,11 @@ export function PostMenu(props: Props) {
           >
             <Link2 size={16} /> Copy link
           </button>
+          {club?.canModerate ? (
+            <button type="button" className={item} onClick={() => (club.takenOut ? run(null, () => putBackPostAction(props.postId)) : takeOut(club))}>
+              {club.takenOut ? <CirclePlus size={16} /> : <CircleMinus size={16} />} {club.takenOut ? "Put back in the club" : "Take out of the club"}
+            </button>
+          ) : null}
           {props.isModerator ? (
             <Link href={`/admin/post/${props.postId}`} className={item}>
               <Shield size={16} /> Moderate

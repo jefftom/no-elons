@@ -11,7 +11,7 @@ import { RULE_CODES, rulePriority, URGENT } from "@/lib/rules";
 import { isUuid } from "@/lib/ids";
 import { firstError, reportSchema } from "@/lib/validation";
 import { db } from "../db";
-import { invites, moderationActions, posts, reports, sessions, users } from "../db/schema";
+import { clubMembers, clubs, invites, moderationActions, posts, reports, sessions, users } from "../db/schema";
 import { sendEmail, type Email } from "../email";
 import { urgentReportEmail } from "../email/messages";
 import { AppError } from "../errors";
@@ -30,7 +30,7 @@ async function requireModeratorRow(moderatorId: string) {
 
 export async function reportContent(
   reporterId: string,
-  target: { postId?: string | null; userId?: string | null },
+  target: { postId?: string | null; userId?: string | null; clubId?: string | null },
   input: { rule: string; details: string },
 ): Promise<{ urgent: boolean }> {
   const parsed = reportSchema.safeParse(input);
@@ -38,6 +38,7 @@ export async function reportContent(
 
   let subjectUserId = target.userId ?? null;
   let postId: string | null = null;
+  let clubId: string | null = null;
   if (target.postId) {
     const [post] = await db.select({ id: posts.id, authorId: posts.authorId, repostOfId: posts.repostOfId }).from(posts).where(eq(posts.id, target.postId));
     if (!post) throw new AppError("That post doesn't exist.", "not_found");
@@ -51,8 +52,16 @@ export async function reportContent(
       subjectUserId = post.authorId;
     }
   }
+  if (!postId && target.clubId) {
+    const [club] = await db.select({ id: clubs.id, ownerId: clubMembers.userId }).from(clubs).leftJoin(clubMembers, and(eq(clubMembers.clubId, clubs.id), eq(clubMembers.role, "owner"))).where(and(eq(clubs.id, target.clubId), isNull(clubs.removedAt)));
+    if (!club) throw new AppError("That club doesn't exist.", "not_found");
+    if (!club.ownerId) throw new AppError("Nobody runs this club any more. Report the post that breaks the rules instead.");
+    if (club.ownerId === reporterId) throw new AppError("You can't report your own club.");
+    clubId = club.id;
+    subjectUserId = club.ownerId;
+  }
   if (!subjectUserId) throw new AppError("Nothing to report.");
-  if (!target.postId) {
+  if (!postId && !clubId) {
     const [exists] = await db.select({ id: users.id }).from(users).where(eq(users.id, subjectUserId));
     if (!exists) throw new AppError("That account doesn't exist.", "not_found");
   }
@@ -61,6 +70,7 @@ export async function reportContent(
   await db.insert(reports).values({
     reporterId,
     postId,
+    clubId,
     subjectUserId,
     rule: parsed.data.rule,
     priority: rulePriority(parsed.data.rule),
@@ -97,6 +107,8 @@ export type ReportView = {
   reporter: UserSummary | null;
   subject: UserSummary & { suspended: boolean };
   post: PostView | null;
+  /** Set when it's about a whole club. The subject is then its owner. */
+  club: { handle: string; name: string; about: string; rules: string; removed: boolean } | null;
   /** How many open reports exist for the same target (dupes are grouped in the UI). */
   sameTargetCount: number;
 };
@@ -127,13 +139,16 @@ export async function openReports(moderatorId: string, cursor: string | null, li
     moderatorId,
     { hidden: new Set(), reveal: true },
   );
+  const clubIds = slice.map((r) => r.clubId).filter((x): x is string => !!x);
+  const reported = clubIds.length ? await db.select().from(clubs).where(inArray(clubs.id, clubIds)) : [];
+  const clubById = new Map(reported.map((c) => [c.id, { handle: c.handle, name: c.name, about: c.about, rules: c.rules, removed: !!c.removedAt }]));
   const counts = await db
-    .select({ subject: reports.subjectUserId, postId: reports.postId, n: count() })
+    .select({ subject: reports.subjectUserId, postId: reports.postId, clubId: reports.clubId, n: count() })
     .from(reports)
     .where(eq(reports.status, "open"))
-    .groupBy(reports.subjectUserId, reports.postId);
+    .groupBy(reports.subjectUserId, reports.postId, reports.clubId);
   const countFor = (r: (typeof slice)[number]) =>
-    counts.find((c) => c.subject === r.subjectUserId && c.postId === r.postId)?.n ?? 1;
+    counts.find((c) => c.subject === r.subjectUserId && c.postId === r.postId && c.clubId === r.clubId)?.n ?? 1;
 
   const items: ReportView[] = [];
   for (const r of slice) {
@@ -149,6 +164,7 @@ export async function openReports(moderatorId: string, cursor: string | null, li
       reporter: reporter ? toUserSummary(reporter) : null,
       subject: { ...toUserSummary(subject), suspended: !!subject.suspendedAt },
       post: r.postId ? (views.get(r.postId) ?? null) : null,
+      club: (r.clubId && clubById.get(r.clubId)) || null,
       sameTargetCount: countFor(r),
     });
   }
@@ -229,7 +245,8 @@ export async function suspendUser(moderatorId: string, userId: string, rule: str
     await tx
       .update(reports)
       .set({ status: "actioned", resolvedAt: new Date(), resolvedById: moderatorId })
-      .where(and(eq(reports.subjectUserId, userId), eq(reports.status, "open")));
+      // A reported club is still up after its owner is suspended, so that report stays open.
+      .where(and(eq(reports.subjectUserId, userId), isNull(reports.clubId), eq(reports.status, "open")));
     await tx.insert(moderationActions).values({
       moderatorId,
       action: "suspend_user",
@@ -263,6 +280,38 @@ export async function unsuspendUser(moderatorId: string, userId: string, publicN
       subjectUsername: target.username,
       publicNote: publicNote.trim().slice(0, 500),
     });
+  });
+}
+
+/** Take a whole club down. Its page goes, and its posts lose its name but stay with the people who wrote them. */
+export async function removeClub(moderatorId: string, handle: string, rule: string, publicNote: string): Promise<void> {
+  await requireModeratorRow(moderatorId);
+  assertRule(rule);
+  await db.transaction(async (tx) => {
+    const [club] = await tx
+      .update(clubs)
+      .set({ removedAt: new Date(), removalRule: rule })
+      .where(and(eq(clubs.handle, handle.toLowerCase()), isNull(clubs.removedAt)))
+      .returning();
+    if (!club) throw new AppError("That club is already removed or doesn't exist.", "conflict");
+    await tx
+      .update(reports)
+      .set({ status: "actioned", resolvedAt: new Date(), resolvedById: moderatorId })
+      .where(and(eq(reports.clubId, club.id), eq(reports.status, "open")));
+    await tx.insert(moderationActions).values({ moderatorId, action: "remove_club", clubId: club.id, subjectUsername: "", rule, publicNote: publicNote.trim().slice(0, 500) });
+  });
+}
+
+export async function restoreClub(moderatorId: string, handle: string, publicNote: string): Promise<void> {
+  await requireModeratorRow(moderatorId);
+  await db.transaction(async (tx) => {
+    const [club] = await tx
+      .update(clubs)
+      .set({ removedAt: null, removalRule: null })
+      .where(and(eq(clubs.handle, handle.toLowerCase()), isNotNull(clubs.removedAt)))
+      .returning();
+    if (!club) throw new AppError("That club isn't removed.", "conflict");
+    await tx.insert(moderationActions).values({ moderatorId, action: "restore_club", clubId: club.id, subjectUsername: "", publicNote: publicNote.trim().slice(0, 500) });
   });
 }
 
@@ -314,13 +363,15 @@ export type ModerationLogEntry = {
   action: (typeof moderationActions.$inferSelect)["action"];
   subjectUsername: string;
   postId: string | null;
+  /** The club it happened in, or to. `name` is null once the club has been removed. */
+  club: { handle: string; name: string | null } | null;
   rule: string | null;
   publicNote: string;
   createdAt: Date;
 };
 
-/** The public log. Moderator identities are deliberately omitted. */
-export async function transparencyLog(cursor: string | null, limit = 50): Promise<{ items: ModerationLogEntry[]; nextCursor: string | null }> {
+/** The public log, or one club's part of it. Moderator identities are deliberately omitted. */
+export async function transparencyLog(cursor: string | null, { clubId, limit = 50 }: { clubId?: string; limit?: number } = {}): Promise<{ items: ModerationLogEntry[]; nextCursor: string | null }> {
   const rows = await db
     .select({
       id: moderationActions.id,
@@ -330,9 +381,11 @@ export async function transparencyLog(cursor: string | null, limit = 50): Promis
       rule: moderationActions.rule,
       publicNote: moderationActions.publicNote,
       createdAt: moderationActions.createdAt,
+      club: { handle: clubs.handle, name: sql<string | null>`case when ${clubs.removedAt} is null then ${clubs.name} end` },
     })
     .from(moderationActions)
-    .where(cursor ? lt(moderationActions.id, cursor) : undefined)
+    .leftJoin(clubs, eq(clubs.id, moderationActions.clubId))
+    .where(and(clubId ? eq(moderationActions.clubId, clubId) : undefined, cursor ? lt(moderationActions.id, cursor) : undefined))
     .orderBy(desc(moderationActions.id))
     .limit(limit + 1);
   const slice = rows.slice(0, limit);
@@ -350,7 +403,7 @@ export async function transparencyStats(days = 30) {
     db
       .select({ rule: moderationActions.rule, n: count() })
       .from(moderationActions)
-      .where(and(gte(moderationActions.createdAt, since), inArray(moderationActions.action, ["remove_post", "suspend_user"])))
+      .where(and(gte(moderationActions.createdAt, since), inArray(moderationActions.action, ["remove_post", "suspend_user", "remove_club"])))
       .groupBy(moderationActions.rule)
       .orderBy(desc(count())),
     db.select({ n: count() }).from(reports).where(gte(reports.createdAt, since)),

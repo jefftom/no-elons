@@ -14,7 +14,7 @@ import {
 } from "@/lib/feed-settings";
 import { charCount } from "@/lib/text";
 import { db } from "../db";
-import { feedSettings, follows, topicFollows, users } from "../db/schema";
+import { clubMembers, feedSettings, follows, topicFollows, users } from "../db/schema";
 import { AppError } from "../errors";
 import { toPickedSummary, type UserSummary } from "../views";
 
@@ -99,11 +99,12 @@ export async function setAmount(viewerId: string, targetId: string, amount: Amou
   if (!changed.length) throw new AppError("Follow them first, then choose how much to see.");
 }
 
-/** Back to the plain Home: everything from the people you follow, and nothing else. Follows themselves stay. */
+/** Back to the plain Home: everything from the people you follow, and nothing else. They keep their follows and their clubs. */
 export async function resetFeed(userId: string): Promise<void> {
   await db.transaction(async (tx) => {
     await tx.delete(feedSettings).where(eq(feedSettings.userId, userId));
     await tx.delete(topicFollows).where(eq(topicFollows.userId, userId));
+    await tx.update(clubMembers).set({ inHome: false }).where(eq(clubMembers.userId, userId));
     await tx.update(follows).set({ amount: "all" }).where(and(eq(follows.followerId, userId), ne(follows.amount, "all")));
   });
 }

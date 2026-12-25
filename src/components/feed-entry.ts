@@ -9,6 +9,7 @@ export function feedEntry(item: FeedItem, node: React.ReactNode): Entry {
     authorId: item.post.author.id,
     reposterId: item.repostedBy?.id,
     topic: item.why?.kind === "topic" ? item.why.tag : undefined,
+    club: item.why?.kind === "club" ? item.post.club?.id : undefined,
     pinned: item.pinned,
     node,
   };

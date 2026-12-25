@@ -5,8 +5,9 @@
  */
 import { asc, desc, eq, inArray } from "drizzle-orm";
 import { db } from "../db";
-import { blocks, bookmarks, follows, invites, likes, listMembers, lists, mutes, postMedia, postRevisions, posts, users } from "../db/schema";
+import { blocks, bookmarks, clubs, follows, invites, likes, listMembers, lists, mutes, postMedia, postRevisions, posts, users } from "../db/schema";
 import { mediaUrl } from "../storage";
+import { clubsOf } from "./clubs";
 import { getFeedSettings, limitedPeople } from "./feed-settings";
 import { invitedBy } from "./signups";
 
@@ -32,12 +33,16 @@ export async function exportUserData(userId: string, origin: string) {
     db.select({ username: users.username }).from(mutes).innerJoin(users, eq(users.id, mutes.mutedId)).where(eq(mutes.muterId, userId)),
     db.select().from(lists).where(eq(lists.ownerId, userId)),
   ]);
-  const [homeFeed, seenLess, inviter, myInvites] = await Promise.all([
+  const clubIds = [...new Set(live.map((p) => p.clubId).filter((x): x is string => !!x))];
+  const [homeFeed, seenLess, inviter, myInvites, myClubs, postedIn] = await Promise.all([
     getFeedSettings(userId),
     limitedPeople(userId),
     invitedBy(userId),
     db.select().from(invites).where(eq(invites.inviterId, userId)).orderBy(asc(invites.id)),
+    clubsOf(userId),
+    clubIds.length ? db.select({ id: clubs.id, handle: clubs.handle }).from(clubs).where(inArray(clubs.id, clubIds)) : [],
   ]);
+  const clubHandle = new Map(postedIn.map((c) => [c.id, c.handle]));
   const listIds = myLists.map((l) => l.id);
   const members = listIds.length
     ? await db.select({ listId: listMembers.listId, username: users.username }).from(listMembers).innerJoin(users, eq(users.id, listMembers.userId)).where(inArray(listMembers.listId, listIds))
@@ -70,6 +75,7 @@ export async function exportUserData(userId: string, origin: string) {
       replyTo: p.replyToId,
       quoteOf: p.quoteOfId,
       repostOf: p.repostOfId,
+      club: p.clubId ? { handle: clubHandle.get(p.clubId) ?? null, takenOutAt: p.takenOutAt?.toISOString() ?? null } : null,
       createdAt: p.createdAt.toISOString(),
       editedAt: p.editedAt?.toISOString() ?? null,
       removedByModerators: p.removedAt ? { at: p.removedAt.toISOString(), rule: p.removalRule } : null,
@@ -83,6 +89,7 @@ export async function exportUserData(userId: string, origin: string) {
     blocks: myBlocks.map((b) => b.username),
     mutes: myMutes.map((m) => m.username),
     homeFeed: { ...homeFeed, people: seenLess.map((p) => ({ username: p.username, amount: p.amount })) },
+    clubs: myClubs.map((c) => ({ handle: c.handle, name: c.name, role: c.role, inHome: c.inHome })),
     invites: myInvites.map((i) => ({ createdAt: i.createdAt.toISOString(), peopleJoined: i.uses })),
     lists: myLists.map((l) => ({
       name: l.name,
