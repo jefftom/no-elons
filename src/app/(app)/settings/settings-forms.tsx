@@ -80,7 +80,7 @@ export function ProfileForm({ profile }: { profile: ProfileView }) {
         <label htmlFor="bio" className="label flex justify-between">
           Bio <span className="font-normal text-muted">{bio.length}/{LIMITS.bioChars}</span>
         </label>
-        <textarea id="bio" name="bio" value={bio} onChange={(e) => setBio(e.target.value)} rows={3} maxLength={LIMITS.bioChars + 20} className="input resize-none" />
+        <textarea dir="auto" id="bio" name="bio" value={bio} onChange={(e) => setBio(e.target.value)} rows={3} maxLength={LIMITS.bioChars + 20} className="input resize-none" />
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <div>

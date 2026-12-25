@@ -216,6 +216,7 @@ function ComposerForm({
 
         <textarea
           ref={textarea}
+          dir="auto"
           value={body}
           onChange={(e) => setBody(e.target.value)}
           onFocus={() => setFocused(true)}

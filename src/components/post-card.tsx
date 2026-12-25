@@ -42,7 +42,7 @@ function ContentWarning({ warning, children }: { warning: string | null; childre
     <details className="group pointer-events-auto relative mt-1">
       <summary className="flex cursor-pointer items-center gap-2 rounded-xl border border-line bg-surface-2 px-3 py-2 text-sm">
         <span className="rounded-md bg-warn/15 px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-warn">CW</span>
-        <span className="font-semibold">{warning}</span>
+        <span dir="auto" className="font-semibold">{warning}</span>
         <span className="ml-auto text-xs font-semibold text-accent group-open:hidden">Show</span>
         <span className="ml-auto hidden text-xs font-semibold text-accent group-open:inline">Hide</span>
       </summary>
@@ -71,10 +71,10 @@ export function QuoteCard({ quote }: { quote: PostView["quote"] }) {
         </div>
         {quote.contentWarning ? (
           <p className="mt-1.5 pb-3 text-sm text-muted">
-            <span className="font-bold text-warn">CW:</span> {quote.contentWarning}
+            <span className="font-bold text-warn">CW:</span> <bdi>{quote.contentWarning}</bdi>
           </p>
         ) : (
-          <div className="mt-1 line-clamp-6 pb-3 text-[15px] leading-snug">
+          <div dir="auto" className="mt-1 line-clamp-6 pb-3 text-[15px] leading-snug">
             <span className="post-text">{quote.body}</span>
           </div>
         )}

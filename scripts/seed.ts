@@ -43,10 +43,10 @@ type Person = {
 
 const PEOPLE: Person[] = [
   { username: "maya", displayName: "Maya Okafor", bio: "Landscape photographer. Chasing light on foot. 📷 #goldenhour devotee.", location: "Cascadia", website: "mayaokafor.example", avatar: 11, banner: ["mountains", 4], joinedDaysAgo: 120 },
-  { username: "theo", displayName: "Theo Lindqvist", bio: "Making a tiny cozy farming game, one bug at a time. Previously: too many startups.", location: "Malmö", website: "theo.games", avatar: 12, banner: ["forest", 9], joinedDaysAgo: 110 },
+  { username: "theo", displayName: "Theo Lindqvist", bio: "Making a tiny cozy farming game, one bug at a time. Previously: too many startups.", location: "Malmö", website: "theogames.example", avatar: 12, banner: ["forest", 9], joinedDaysAgo: 110 },
   { username: "priya", displayName: "Priya Raman", bio: "Climate scientist. Bikes everywhere. Opinions are my cat's.", location: "Toronto", avatar: 13, banner: ["ocean", 21], joinedDaysAgo: 98 },
   { username: "sam", displayName: "Sam Rivera", bio: "Baker at Crumb & Co. Up at 4am so you don't have to. 🍞", location: "Oakland", avatar: 14, banner: ["dunes", 5], joinedDaysAgo: 90 },
-  { username: "june", displayName: "June Park", bio: "Illustrator. Daily sketch since 2019. Commissions open.", location: "Seoul", website: "junepark.art", avatar: 15, banner: ["sketch", 77], joinedDaysAgo: 86 },
+  { username: "june", displayName: "June Park", bio: "Illustrator. Daily sketch since 2019. Commissions open.", location: "Seoul", website: "junepark.example", avatar: 15, banner: ["sketch", 77], joinedDaysAgo: 86 },
   { username: "kofi", displayName: "Kofi Mensah", bio: "Local news + transit nerd. If it has a timetable, I have feelings about it.", location: "Chicago", avatar: 16, banner: ["city", 3], joinedDaysAgo: 80 },
   { username: "lena", displayName: "Lena Fischer", bio: "Birder. 412 species and counting. Will stop mid-sentence for a warbler.", location: "Hamburg", avatar: 17, banner: ["forest", 33], joinedDaysAgo: 75 },
   { username: "ravi", displayName: "Ravi Shah", bio: "Dad jokes, distributed systems, and occasionally both at once.", location: "Austin", avatar: 18, joinedDaysAgo: 60 },

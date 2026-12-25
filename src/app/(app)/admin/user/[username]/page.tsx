@@ -38,7 +38,7 @@ export default async function ModerateUserPage({ params }: { params: Promise<{ u
             ) : null}
           </div>
         </div>
-        {profile.bio ? <p className="rounded-xl bg-surface-2 px-3 py-2 text-sm">{profile.bio}</p> : null}
+        {profile.bio ? <p dir="auto" className="rounded-xl bg-surface-2 px-3 py-2 text-sm">{profile.bio}</p> : null}
         <div className="rounded-xl border border-line p-4">
           {profile.suspended ? <UnsuspendForm userId={profile.id} /> : <SuspendForm userId={profile.id} />}
         </div>
