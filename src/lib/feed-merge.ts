@@ -84,7 +84,9 @@ export function findCaughtUp(entries: FeedEntry[], line: string, viewerId: strin
   return { index: news ? entries.findIndex((e) => !e.pinned && e.key <= line) : -1, news };
 }
 
+const DATES = new Set(["createdAt", "editedAt", "startsAt", "endsAt"]);
+
 /** Dates arrive from the API as ISO strings. Only these keys are dates; post text is never touched. */
 export function reviveDates(key: string, value: unknown): unknown {
-  return (key === "createdAt" || key === "editedAt") && typeof value === "string" ? new Date(value) : value;
+  return DATES.has(key) && typeof value === "string" ? new Date(value) : value;
 }

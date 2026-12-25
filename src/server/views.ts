@@ -65,6 +65,22 @@ export type PostClub = {
   canModerate: boolean;
 };
 
+/** The time and place of a post that's an event. */
+export type EventView = {
+  title: string;
+  place: string;
+  startsAt: Date;
+  endsAt: Date | null;
+  /** The clock those times are on, as an IANA name. */
+  timeZone: string;
+  cancelled: boolean;
+  /** Goes up with every change. Calendar apps use it to tell which copy is newer. */
+  revision: number;
+  goingCount: number;
+  /** You said you're going. */
+  going: boolean;
+};
+
 export type PostState = "ok" | "deleted" | "removed" | "unavailable";
 
 export type PostView = {
@@ -83,10 +99,13 @@ export type PostView = {
   quote: PostView | "unavailable" | null;
   media: MediaView[];
   link: LinkView | null;
+  event: EventView | null;
   counts: { likes: number; reposts: number; replies: number; quotes: number };
   /** Null when logged out. */
   viewer: { liked: boolean; reposted: boolean; bookmarked: boolean } | null;
 };
+
+export type EventPost = PostView & { event: EventView };
 
 export type FeedItem = {
   /** Unique per feed row (a repost and its original are different rows). */

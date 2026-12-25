@@ -1,5 +1,6 @@
 import { profileFeed } from "@/server/services/feeds";
 import { getProfile } from "@/server/services/users";
+import { eventWhen } from "@/lib/events";
 import { shorten } from "@/lib/text";
 
 /** Every profile has an RSS feed. Your audience shouldn't be locked in either. */
@@ -18,7 +19,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ usernam
     .filter((i) => !i.repostedBy)
     .map(({ post }) => {
       const link = `${origin}/p/${post.id}`;
-      const text = post.contentWarning ? `[CW: ${post.contentWarning}]` : post.body;
+      const event = post.event && [post.event.title, `${post.event.cancelled ? "Cancelled: " : ""}${eventWhen(post.event, null)}`, post.event.place];
+      const text = post.contentWarning ? `[CW: ${post.contentWarning}]` : [...(event ?? []), post.body].filter(Boolean).join("\n");
       const images = post.contentWarning
         ? ""
         : post.media.map((m) => `<p><img src="${escapeXml(new URL(m.url, origin).toString())}" alt="${escapeXml(m.alt)}"/></p>`).join("");

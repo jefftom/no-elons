@@ -8,7 +8,7 @@ import { Feather } from "lucide-react";
 export function ComposeButton() {
   const pathname = usePathname() ?? "/";
   const [, club, page] = /^\/clubs\/([a-z0-9_]+)(\/.*)?$/.exec(pathname) ?? [];
-  if (pathname === "/compose" || pathname.startsWith("/p/") || pathname === "/clubs/new" || page === "/edit" || page === "/people") return null;
+  if (pathname === "/compose" || pathname.startsWith("/p/") || pathname === "/clubs/new" || page === "/edit" || page === "/events/new" || page === "/people") return null;
   return (
     <Link
       href={club ? `/compose?club=${club}` : "/compose"}

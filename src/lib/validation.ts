@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CLUB_HANDLE_RE, RESERVED_CLUB_HANDLES } from "./clubs";
+import { DAY, fromWallClock, overAt, parseTimeZone, type EventDetails } from "./events";
 import { LIMITS, RESERVED_USERNAMES, USERNAME_RE } from "./limits";
 import { RULE_CODES } from "./rules";
 import { charCount, normalizeBody } from "./text";
@@ -105,6 +106,38 @@ export const newClubSchema = clubSchema.extend({
     .regex(CLUB_HANDLE_RE, "A club's address is 3–30 characters: letters, numbers and underscores.")
     .refine((h) => !RESERVED_CLUB_HANDLES.has(h), "That address is reserved. Try another."),
 });
+
+/** An event as its form sends it. The times are what a clock in `timeZone` says: "2027-01-03T19:00". */
+export type EventInput = { title: string; place: string; start: string; end: string; timeZone: string };
+
+/** `before` is what the event said until now, if this is a change to one: a start that has passed can stay as it is. */
+export const eventSchema = (now: Date, before?: EventDetails) =>
+  z
+    .object({
+      title: trimmed(LIMITS.eventTitleChars, "The name").min(1, "Give your event a name."),
+      place: trimmed(LIMITS.eventPlaceChars, "The place").min(1, "Say where it is. “Online” counts."),
+      start: z.string(),
+      end: z.string(),
+      timeZone: z.string(),
+    })
+    .transform(({ title, place, start, end, timeZone }, ctx): EventDetails => {
+      const fail = (message: string) => {
+        ctx.addIssue({ code: "custom", message });
+        return z.NEVER;
+      };
+      const zone = parseTimeZone(timeZone);
+      if (!zone) return fail("Pick a time zone.");
+      const startsAt = fromWallClock(start, zone);
+      if (!startsAt) return fail("Say when it starts.");
+      const endsAt = end.trim() ? fromWallClock(end, zone) : null;
+      if (end.trim() && !endsAt) return fail("That isn't a time it can end.");
+      if (startsAt <= now && startsAt.getTime() !== before?.startsAt.getTime()) return fail("It has to start in the future.");
+      if (startsAt.getTime() > now.getTime() + LIMITS.eventDaysAhead * DAY) return fail("Events can be up to a year away.");
+      if (endsAt && endsAt <= startsAt) return fail("It has to end after it starts.");
+      if (endsAt && endsAt.getTime() - startsAt.getTime() > LIMITS.eventDays * DAY) return fail(`Events can last up to ${LIMITS.eventDays} days.`);
+      if (overAt({ startsAt, endsAt }) <= now) return fail("That would make it over already.");
+      return { title, place, startsAt, endsAt, timeZone: zone };
+    });
 
 export const passwordChangeSchema = z.object({
   current: z.string().min(1, "Enter your current password."),

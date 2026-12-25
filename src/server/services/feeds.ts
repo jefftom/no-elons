@@ -91,7 +91,7 @@ export async function homeFeed(
 /** Everything a post shows, for matching hidden words: its text, warning, photo descriptions, link card and quote. */
 function visibleText(post: PostView): string {
   const quote = post.quote && post.quote !== "unavailable" ? visibleText(post.quote) : "";
-  return [post.body, post.contentWarning, ...post.media.map((m) => m.alt), post.link?.title, post.link?.description, quote].filter(Boolean).join("\n");
+  return [post.event?.title, post.event?.place, post.body, post.contentWarning, ...post.media.map((m) => m.alt), post.link?.title, post.link?.description, quote].filter(Boolean).join("\n");
 }
 
 const earlier = alias(posts, "earlier");

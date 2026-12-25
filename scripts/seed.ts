@@ -11,16 +11,18 @@
  */
 import { eq } from "drizzle-orm";
 import { db, sql } from "../src/server/db";
-import { linkPreviews, posts, users } from "../src/server/db/schema";
+import { events, linkPreviews, posts, users } from "../src/server/db/schema";
 import { hashPassword } from "../src/server/auth/password";
 import { storeAvatar, storeBanner, storeLinkImage } from "../src/server/media";
 import { createPost, editPost, setBookmark, setLike, setPinned, setRepost } from "../src/server/services/posts";
 import { followTopic } from "../src/server/services/feed-settings";
 import { createClub, getClub, joinClub, setClubMod, takeOutPost } from "../src/server/services/clubs";
+import { setGoing } from "../src/server/services/events";
 import { follow } from "../src/server/services/relationships";
 import { createUser } from "../src/server/services/users";
 import { dismissReport, removePost, reportContent, suspendUser } from "../src/server/services/moderation";
 import { addListMember, createList } from "../src/server/services/lists";
+import { DAY, fromWallClock, wallClock } from "../src/lib/events";
 import { firstLink } from "../src/lib/links";
 import { DEMO_PASSWORD } from "../src/server/settings";
 import { requireLocalDatabase } from "./local-only";
@@ -163,7 +165,7 @@ async function main() {
     author: string,
     hoursAgo: number,
     body: string,
-    opts: { images?: Img[]; cw?: string; replyTo?: string; quote?: string; card?: Card; club?: string } = {},
+    opts: { images?: Img[]; cw?: string; replyTo?: string; quote?: string; card?: Card; club?: string; event?: Parameters<typeof createPost>[1]["event"] } = {},
   ) => {
     const media = [];
     for (const img of opts.images ?? []) media.push({ data: await photo(img.scene, img.seed, img.w, img.h), alt: img.alt });
@@ -175,6 +177,7 @@ async function main() {
         replyToId: opts.replyTo ? P[opts.replyTo] : null,
         quoteOfId: opts.quote ? P[opts.quote] : null,
         clubId: opts.club ? clubIds[opts.club] : null,
+        event: opts.event,
         media,
       },
       { createdAt: ago(hoursAgo) },
@@ -343,7 +346,43 @@ async function main() {
   });
   await post("fb1", "kofi", 11, "Best headway you've ever ridden? Mine is 90 seconds and I think about it weekly.", { club: "frequent_buses" });
   await post("fb1r", "theo", 10.5, "Two minutes, and I still ran for it. Old habits.", { replyTo: "fb1" });
-  console.log(`  ✓ ${Object.keys(P).length} posts`);
+
+  // ── Events ─────────────────────────────────────────────────────────────
+  // Dates are counted from the day you seed, so there's always something coming up.
+  const HOME = "America/New_York";
+  const on = (days: number, time: string) => `${wallClock(new Date(Date.now() + days * DAY), HOME).slice(0, 10)}T${time}`;
+  // The next 7 in the evening, so the demo account has something on its Home for the day before.
+  const tonight = wallClock(new Date(), HOME).slice(11) < "18:30" ? 0 : 1;
+  await post("ev_bake", "sam", 30, "Bring a dough that's already had its first rise. We shape together, bake together, and compare crumbs at the end. No camera needed.", {
+    club: "night_bakers",
+    event: { title: "Bake-along: your first focaccia", place: "Online. The link goes in the replies.", start: on(tonight, "19:00"), end: on(tonight, "21:00"), timeZone: HOME },
+  });
+  await post("ev_walk", "maya", 20, "Slow walk, lots of stopping. Any camera, any level. We finish at the café on the corner, which opens at eight and knows about us.", {
+    club: "golden_hour",
+    images: [{ scene: "forest", seed: 630, alt: "Tall pines in thin fog, just before the sun reaches them." }],
+    event: { title: "Sunrise walk on the east marsh", place: "The gate at the end of Marsh Lane", start: on(5, "06:30"), end: on(5, "08:15"), timeZone: HOME },
+  });
+  await post("ev_print", "lena", 40, "Bring one print. Swap it for someone else's. That's the whole thing.", {
+    club: "golden_hour",
+    event: { title: "Print swap", place: "Upstairs at the library, room 2", start: on(12, "18:00"), end: "", timeZone: HOME },
+  });
+  await post("ev_first", "maya", 24 * 12, "Meet by the footbridge. Look for the person holding a paper cup and squinting.", {
+    club: "golden_hour",
+    event: { title: "Our first walk", place: "The footbridge", start: on(1, "17:00"), end: "", timeZone: HOME },
+  });
+  // Nobody can make an event in the past, so that one is made first and moved.
+  const then = fromWallClock(on(-9, "17:00"), HOME)!;
+  await db.update(events).set({ startsAt: then, overAt: new Date(then.getTime() + 2 * HOUR) }).where(eq(events.postId, P.ev_first));
+  await post("ev_bakeq", "demo", 8, "Is overnight in the fridge all right for this? It's the only way I can make seven.", { replyTo: "ev_bake" });
+  await post("ev_bakea", "sam", 7.5, "Ideal, even. Take it out at five.", { replyTo: "ev_bakeq" });
+  for (const [key, people] of [
+    ["ev_bake", ["demo", "june", "priya"]],
+    ["ev_walk", ["lena", "june", "ravi"]],
+    ["ev_print", ["maya", "priya"]],
+  ] as const) {
+    for (const who of people) await setGoing(ids[who], P[key], true);
+  }
+  console.log(`  ✓ ${Object.keys(P).length} posts, 4 of them events`);
 
   // ── Reactions ──────────────────────────────────────────────────────────
   const r = rng(42);

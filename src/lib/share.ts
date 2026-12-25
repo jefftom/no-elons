@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { PostView, ProfileView } from "@/server/views";
+import { eventWhen } from "./events";
 import { shorten } from "./text";
 
 /** What other sites and chat apps show when someone shares a link to us. */
@@ -58,14 +59,16 @@ export function profileCard(profile: ProfileView): Metadata {
 /** `post` has to be loaded for a signed-out visitor: a card is seen by everyone. */
 export function postCard(post: PostView | null): Metadata {
   if (!post || post.state !== "ok") return { title: "Post", robots: { index: false } };
-  const { author, contentWarning, media } = post;
+  const { author, contentWarning, event, media } = post;
   // A content warning covers the photos too.
   const photo = contentWarning ? undefined : media[0];
   const text = contentWarning ? `Content warning: ${contentWarning}` : post.body || photo?.alt || (media.length > 1 ? `${media.length} photos` : "A photo");
+  // Other sites keep a card for days, so it gives the date in full, never "tomorrow".
+  const about = event && [event.cancelled ? "Cancelled" : "", eventWhen(event, null), event.place, post.body].filter(Boolean).join(" · ");
   return shareCard({
-    title: `${author.displayName}: “${shorten(text, 60)}”`,
-    heading: `${author.displayName} (@${author.username})`,
-    description: shorten(text, 200),
+    title: event ? event.title : `${author.displayName}: “${shorten(text, 60)}”`,
+    heading: event ? event.title : `${author.displayName} (@${author.username})`,
+    description: shorten(about || text, 200),
     path: `/p/${post.id}`,
     image: photo ? { url: photo.url, width: photo.width, height: photo.height, alt: photo.alt } : picture(author),
     wide: !!photo,

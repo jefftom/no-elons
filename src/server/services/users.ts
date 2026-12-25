@@ -8,6 +8,7 @@ import { AppError, isUniqueViolation } from "../errors";
 import { deleteBlobs, storeAvatar, storeBanner } from "../media";
 import { toProfileView, type ProfileView } from "../views";
 import { leaveAllClubs } from "./clubs";
+import { dropGuests } from "./event-rows";
 
 export type UserRow = typeof users.$inferSelect;
 
@@ -195,6 +196,7 @@ export async function deleteAccount(userId: string, confirmUsername: string, pas
       where id in (select list_id from list_members where user_id = ${userId})
     `);
     await leaveAllClubs(tx, userId);
+    await dropGuests(tx, sql`g.user_id = ${userId}`);
     await tx.delete(users).where(eq(users.id, userId));
   });
   await deleteBlobs([user.avatarKey, user.bannerKey, ...media.flatMap((m) => [m.a, m.b])]);

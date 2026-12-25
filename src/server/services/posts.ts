@@ -10,10 +10,11 @@ import { uuidv7 } from "@/lib/ids";
 import { LIMITS, editWindowOpen } from "@/lib/limits";
 import { firstLink } from "@/lib/links";
 import { extractHashtags, extractMentions } from "@/lib/text";
-import { altTextSchema, contentWarningSchema, firstError, postBodySchema } from "@/lib/validation";
+import { altTextSchema, contentWarningSchema, firstError, postBodySchema, type EventInput } from "@/lib/validation";
 import { db, type Executor } from "../db";
 import {
   bookmarks,
+  events,
   likes,
   mentions,
   notifications,
@@ -27,6 +28,7 @@ import { AppError } from "../errors";
 import { deleteBlobs, storePostPhoto, type StoredPhoto } from "../media";
 import { clubForPosting } from "./clubs";
 import { mustConfirmEmail } from "./email-address";
+import { addEvent, changeEvent, eventRevision, parseEvent, sameEvent, tellGuests } from "./event-rows";
 import { notify, unnotify } from "./notify";
 import { isBlockedEitherWay } from "./relationships";
 
@@ -37,6 +39,8 @@ export type NewPostInput = {
   quoteOfId?: string | null;
   /** Post it in a club. A reply goes wherever the post it answers is. */
   clubId?: string | null;
+  /** Make it an event in that club. The body is then what the event is about. */
+  event?: EventInput | null;
   media?: Array<{ data: Buffer; alt: string }>;
 };
 
@@ -57,7 +61,7 @@ async function loadLivePost(postId: string, exec: Executor = db): Promise<PostRo
 }
 
 /** Interactions on a repost row apply to the original. */
-async function loadInteractionTarget(postId: string, viewerId: string, exec: Executor = db): Promise<PostRow> {
+export async function loadInteractionTarget(postId: string, viewerId: string, exec: Executor = db): Promise<PostRow> {
   let post = await loadLivePost(postId, exec);
   if (post.repostOfId) post = await loadLivePost(post.repostOfId, exec);
   if (await isBlockedEitherWay(viewerId, post.authorId, exec)) {
@@ -108,7 +112,8 @@ export async function createPost(
   const media = input.media ?? [];
 
   if (media.length > LIMITS.mediaPerPost) throw new AppError(`Up to ${LIMITS.mediaPerPost} photos per post.`);
-  if (!body && !media.length) throw new AppError("Write something or add a photo.");
+  const event = input.event ? parseEvent(input.event, new Date()) : null;
+  if (!body && !media.length && !event) throw new AppError("Write something or add a photo.");
   const alts = media.map((m) => {
     const alt = altTextSchema.safeParse(m.alt ?? "");
     if (!alt.success) throw new AppError(`Alt text is ${LIMITS.altTextChars} characters max.`);
@@ -139,6 +144,7 @@ export async function createPost(
   // A post that was taken out of its club is on its own now, and so are replies to it.
   const inClub = parent ? (parent.takenOutAt ? null : parent.clubId) : input.clubId;
   const clubId = inClub ? await clubForPosting(inClub, authorId, parent ? "reply" : "post") : null;
+  if (event && (!clubId || parent || quoted)) throw new AppError("Events belong to a club.");
 
   // Images are processed before the transaction (slow, CPU-bound) and
   // cleaned up if the transaction fails.
@@ -183,6 +189,7 @@ export async function createPost(
           })),
         );
       }
+      if (event && clubId) await addEvent(tx, { id: postId, clubId, authorId }, event);
       const mentionedIds = await indexText(tx, postId, authorId, body, createdAt);
 
       await tx.update(users).set({ postCount: sql`${users.postCount} + 1` }).where(eq(users.id, authorId));
@@ -211,16 +218,24 @@ export async function createPost(
   return postId;
 }
 
-/** `linkChanged` means the old link card came off and the new link needs one (services/links.ts). */
+/**
+ * `linkChanged` means the old link card came off and the new link needs one (services/links.ts).
+ * A post can be edited for an hour, an event until it's over: plans change.
+ */
 export async function editPost(
   viewerId: string,
   postId: string,
-  input: { body: string; contentWarning?: string | null },
+  input: { body: string; contentWarning?: string | null; event?: EventInput },
 ): Promise<{ linkChanged: boolean }> {
   const post = await loadLivePost(postId);
   if (post.authorId !== viewerId) throw new AppError("You can only edit your own posts.", "forbidden");
   if (post.repostOfId) throw new AppError("Reposts can't be edited.");
-  if (!editWindowOpen(post.createdAt)) {
+  const [event] = await db.select().from(events).where(eq(events.postId, postId));
+  if (event) {
+    if (event.cancelledAt || event.overAt <= new Date()) throw new AppError("This event is over or cancelled, so it can't be changed.");
+    if (post.takenOutAt) throw new AppError("The club's mods took this event out, so it can't be changed. You can still cancel it.", "forbidden");
+    await clubForPosting(event.clubId, viewerId, "change events");
+  } else if (!editWindowOpen(post.createdAt)) {
     throw new AppError(`Posts can be edited for ${LIMITS.editWindowMinutes} minutes after posting.`, "forbidden");
   }
   const parsedBody = postBodySchema.safeParse(input.body ?? "");
@@ -229,25 +244,34 @@ export async function editPost(
   if (!parsedCw.success) throw new AppError(firstError(parsedCw.error));
   const body = parsedBody.data;
   const contentWarning = parsedCw.data;
-  if (!body && post.mediaCount === 0) throw new AppError("A post needs some words or a photo.");
-  if (body === post.body && contentWarning === post.contentWarning) return { linkChanged: false };
+  if (!!event !== !!input.event) throw new AppError(event ? "That's an event. Change it as one." : "That isn't an event.");
+  const details = event && input.event ? parseEvent(input.event, new Date(), event) : null;
+  if (!body && !event && post.mediaCount === 0) throw new AppError("A post needs some words or a photo.");
 
   return db.transaction(async (tx) => {
     // Lock the row and re-read it so concurrent edits each record the version they replaced.
     const [current] = await tx.select().from(posts).where(eq(posts.id, postId)).for("update");
     if (!current || current.deletedAt || current.removedAt) throw new AppError("That post isn't available any more.", "not_found");
-    if (body === current.body && contentWarning === current.contentWarning) return { linkChanged: false };
+    const [was] = details ? await tx.select().from(events).where(eq(events.postId, postId)).for("no key update") : [];
+    if (details && (!was || was.cancelledAt)) throw new AppError("This event is over or cancelled, so it can't be changed.");
+    const moved = !!details && !sameEvent(details, was);
+    if (body === current.body && contentWarning === current.contentWarning && !moved) return { linkChanged: false };
     const linkChanged = firstLink(body) !== firstLink(current.body);
     await tx.insert(postRevisions).values({
       postId,
       body: current.body,
       contentWarning: current.contentWarning,
+      event: was ? eventRevision(was) : null,
       publishedAt: current.editedAt ?? current.createdAt,
     });
     await tx
       .update(posts)
       .set({ body, contentWarning, editedAt: new Date(), ...(linkChanged ? { linkPreviewId: null } : {}) })
       .where(eq(posts.id, postId));
+    if (details && moved) {
+      await changeEvent(tx, postId, details);
+      await tellGuests(tx, { postId, actorId: viewerId, type: "event_change" });
+    }
 
     const before = new Set(
       (await tx.select({ userId: mentions.userId }).from(mentions).where(eq(mentions.postId, postId))).map((m) => m.userId),
@@ -266,7 +290,7 @@ export async function editPost(
 /** Previous versions of a post, oldest first. */
 export async function getRevisions(postId: string) {
   return db
-    .select({ id: postRevisions.id, body: postRevisions.body, contentWarning: postRevisions.contentWarning, publishedAt: postRevisions.publishedAt })
+    .select({ id: postRevisions.id, body: postRevisions.body, contentWarning: postRevisions.contentWarning, event: postRevisions.event, publishedAt: postRevisions.publishedAt })
     .from(postRevisions)
     .where(eq(postRevisions.postId, postId))
     .orderBy(asc(postRevisions.id));
@@ -296,6 +320,7 @@ export async function deletePost(viewerId: string, postId: string): Promise<void
     for (const m of media) blobKeys.push(m.storageKey, m.thumbKey);
     await clearTextIndex(tx, postId);
     await tx.delete(postRevisions).where(eq(postRevisions.postId, postId));
+    await tx.delete(events).where(eq(events.postId, postId));
     await tx.delete(notifications).where(eq(notifications.postId, postId));
     await tx.delete(bookmarks).where(eq(bookmarks.postId, postId));
     // Reposts of a deleted post have nothing left to show.

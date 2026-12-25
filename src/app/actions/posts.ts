@@ -2,11 +2,9 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import { after } from "next/server";
 import { getViewer } from "@/server/auth/viewer";
 import { AppError } from "@/server/errors";
 import { rateLimit, LIMITS_PER_ACTION } from "@/server/rate-limit";
-import { attachLinkPreview } from "@/server/services/links";
 import {
   createPost,
   deletePost,
@@ -17,6 +15,7 @@ import {
   setRepost,
 } from "@/server/services/posts";
 import { isUuid } from "@/lib/ids";
+import { addLinkPreview } from "./add-link-preview";
 import { fileBuffer, guarded, str, type ActionResult } from "./result";
 
 async function viewerOrThrow() {
@@ -33,17 +32,6 @@ function limitInteractions(userId: string) {
 function requireId(id: unknown): string {
   if (!isUuid(id)) throw new AppError("That post doesn't exist.", "not_found");
   return id;
-}
-
-/**
- * Usually instant, because the composer already looked the link up. If not, give
- * it a moment to make it into this response, then let it finish behind it. The
- * post is already saved, so a slow or broken site can't hold it up.
- */
-async function addLinkPreview(postId: string) {
-  const job = attachLinkPreview(postId).catch((err) => console.error("[link preview] couldn't attach", err));
-  after(() => job);
-  await Promise.race([job, new Promise((resolve) => setTimeout(resolve, 2_000))]);
 }
 
 export async function createPostAction(fd: FormData): Promise<ActionResult<{ postId: string }>> {

@@ -22,6 +22,7 @@ import {
   customType,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
@@ -298,6 +299,51 @@ export const posts = pgTable(
   ],
 );
 
+/**
+ * The time and place of a club post that's an event. The post is what it's
+ * about, so replies, reports, blocks and deleting all work as they do for any
+ * other post.
+ */
+export const events = pgTable(
+  "events",
+  {
+    postId: uuid("post_id")
+      .primaryKey()
+      .references(() => posts.id, { onDelete: "cascade" }),
+    clubId: uuid("club_id")
+      .notNull()
+      .references(() => clubs.id),
+    title: text("title").notNull(),
+    place: text("place").notNull(),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }),
+    /** When it stops being "coming up": its end, or a few hours after the start if it has none (`overAt` in lib/events.ts). */
+    overAt: timestamp("over_at", { withTimezone: true }).notNull(),
+    /** Where its clock is, as an IANA name. Times are shown in this zone, whoever is looking. */
+    timeZone: text("time_zone").notNull(),
+    goingCount: integer("going_count").notNull().default(0),
+    /** How many times it has changed. Calendar apps need it to replace the copy they have. */
+    revision: integer("revision").notNull().default(0),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  },
+  (t) => [index("events_club_idx").on(t.clubId, t.overAt)],
+);
+
+/** Who said they're going. Only the club's members can see this. */
+export const eventGuests = pgTable(
+  "event_guests",
+  {
+    postId: uuid("post_id")
+      .notNull()
+      .references(() => events.postId, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.postId, t.userId] }), index("event_guests_user_idx").on(t.userId)],
+);
+
 export const postMedia = pgTable(
   "post_media",
   {
@@ -323,6 +369,9 @@ export const postMedia = pgTable(
   ],
 );
 
+/** An event as it was before a change. Times are ISO strings, because JSON has no dates. */
+export type EventRevision = { title: string; place: string; startsAt: string; endsAt: string | null; timeZone: string };
+
 /** Previous versions of edited posts. Edits leave receipts. */
 export const postRevisions = pgTable(
   "post_revisions",
@@ -333,6 +382,8 @@ export const postRevisions = pgTable(
       .references(() => posts.id, { onDelete: "cascade" }),
     body: text("body").notNull(),
     contentWarning: text("content_warning"),
+    /** What it said about the event, if it is one. */
+    event: jsonb("event").$type<EventRevision>(),
     /** When this version was originally published. */
     publishedAt: timestamp("published_at", { withTimezone: true }).notNull(),
     createdAt: createdAt(),
@@ -503,6 +554,8 @@ export const notificationType = pgEnum("notification_type", [
   "quote",
   "mention",
   "follow",
+  "event_change",
+  "event_cancel",
 ]);
 
 export const notifications = pgTable(

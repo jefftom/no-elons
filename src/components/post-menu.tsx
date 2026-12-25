@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Ban, CircleHelp, CircleMinus, CirclePlus, Flag, Hash, Link2, MoreHorizontal, Pencil, Pin, PinOff, Repeat2, Shield, Trash2, Users, VolumeX } from "lucide-react";
+import { Ban, CalendarX2, CircleHelp, CircleMinus, CirclePlus, Flag, Hash, Link2, MoreHorizontal, Pencil, Pin, PinOff, Repeat2, Shield, Trash2, Users, VolumeX } from "lucide-react";
 import { putBackPostAction, setClubInHomeAction, takeOutPostAction } from "@/app/actions/clubs";
+import { cancelEventAction } from "@/app/actions/events";
 import { followTopicAction, setAmountAction } from "@/app/actions/feed";
 import { deletePostAction, pinPostAction } from "@/app/actions/posts";
 import { blockAction, muteAction } from "@/app/actions/social";
@@ -25,6 +26,8 @@ type Props = {
   why?: Why;
   reposter?: { id: string; username: string };
   club?: PostClub | null;
+  /** It's an event: whether it's still to come, and how many people besides you are going. */
+  event?: { open: boolean; others: number };
   /** Shown on the club's own page. */
   inPlace?: boolean;
 };
@@ -70,7 +73,10 @@ export function PostMenu(props: Props) {
     run(null, () => takeOutPostAction(props.postId, note), props.inPlace || why?.kind === "club" ? thisPost : undefined);
   }
 
-  const { why, reposter, club } = props;
+  const { why, reposter, club, event } = props;
+  const deleteText = event?.open && event.others
+    ? "Delete this event? It just disappears, and nobody who's going is told. To let them know, cancel it instead."
+    : `Delete this ${event ? "event" : "post"}? This can't be undone.`;
   const item = "flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm font-semibold hover:bg-surface-2";
 
   return (
@@ -120,8 +126,17 @@ export function PostMenu(props: Props) {
             <>
               {props.canEdit ? (
                 <Link href={`/p/${props.postId}/edit`} className={item}>
-                  <Pencil size={16} /> Edit post
+                  <Pencil size={16} /> Edit {event ? "event" : "post"}
                 </Link>
+              ) : null}
+              {event?.open ? (
+                <button
+                  type="button"
+                  className={item}
+                  onClick={() => run(`Cancel this event? It stays up, marked as cancelled${event.others ? ", and everyone who's going is told" : ""}. This can't be undone.`, () => cancelEventAction(props.postId))}
+                >
+                  <CalendarX2 size={16} /> Cancel event
+                </button>
               ) : null}
               <button type="button" className={item} onClick={() => run(null, () => pinPostAction(props.postId, !props.isPinned))}>
                 {props.isPinned ? <PinOff size={16} /> : <Pin size={16} />} {props.isPinned ? "Unpin from profile" : "Pin to profile"}
@@ -129,9 +144,9 @@ export function PostMenu(props: Props) {
               <button
                 type="button"
                 className={`${item} text-danger`}
-                onClick={() => run("Delete this post? This can't be undone.", () => deletePostAction(props.postId), thisPost)}
+                onClick={() => run(deleteText, () => deletePostAction(props.postId), thisPost)}
               >
-                <Trash2 size={16} /> Delete post
+                <Trash2 size={16} /> Delete {event ? "event" : "post"}
               </button>
             </>
           ) : props.signedIn ? (

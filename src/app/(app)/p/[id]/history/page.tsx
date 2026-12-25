@@ -4,6 +4,7 @@ import { PostBody } from "@/components/post-body";
 import { getViewerInfo } from "@/server/auth/viewer";
 import { getPost } from "@/server/services/feeds";
 import { getRevisions } from "@/server/services/posts";
+import { eventWhen } from "@/lib/events";
 import { isUuid } from "@/lib/ids";
 import { FullTime } from "@/components/relative-time";
 import Link from "next/link";
@@ -19,8 +20,8 @@ export default async function HistoryPage({ params }: { params: Promise<{ id: st
   const revisions = await getRevisions(id);
 
   const versions = [
-    ...revisions.map((r) => ({ key: r.id, body: r.body, cw: r.contentWarning, at: r.publishedAt, current: false })),
-    { key: "current", body: post.body, cw: post.contentWarning, at: post.editedAt ?? post.createdAt, current: true },
+    ...revisions.map((r) => ({ key: r.id, body: r.body, cw: r.contentWarning, event: r.event && { ...r.event, startsAt: new Date(r.event.startsAt), endsAt: r.event.endsAt ? new Date(r.event.endsAt) : null }, at: r.publishedAt, current: false })),
+    { key: "current", body: post.body, cw: post.contentWarning, event: post.event, at: post.editedAt ?? post.createdAt, current: true },
   ].reverse();
 
   return (
@@ -46,7 +47,16 @@ export default async function HistoryPage({ params }: { params: Promise<{ id: st
                 <span className="font-bold text-warn">CW:</span> {v.cw}
               </p>
             ) : null}
-            <PostBody body={v.body || "(no text)"} className="text-[16px] leading-relaxed" />
+            {v.event ? (
+              <p className="mb-2 text-[16px] leading-relaxed">
+                <bdi className="font-bold">{v.event.title}</bdi>
+                <br />
+                {eventWhen(v.event, null)}
+                <br />
+                <bdi>{v.event.place}</bdi>
+              </p>
+            ) : null}
+            <PostBody body={v.body || (v.event ? "" : "(no text)")} className="text-[16px] leading-relaxed" />
           </li>
         ))}
       </ol>

@@ -21,6 +21,11 @@ export const LIMITS = {
   /** Clubs one person can own, and be in. */
   clubsOwned: 10,
   clubsJoined: 100,
+  eventTitleChars: 80,
+  eventPlaceChars: 120,
+  /** How long one can last, and how far off it can be. */
+  eventDays: 14,
+  eventDaysAhead: 366,
   invitesPerMember: 5,
   /** For links made by admins. A member's link is for one person. */
   peoplePerInvite: 100,

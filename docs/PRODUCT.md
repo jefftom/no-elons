@@ -50,7 +50,7 @@ miss it.
 | Feature | In NoElons |
 | --- | --- |
 | Groups | ✅ "Clubs": a page, members, its own newest-first timeline, and its own mods and rules. Anyone can read one, and members choose which reach their Home. ⏳ Private clubs |
-| Events | ⏳ Next, in Clubs: a time, a place, who's going, and a reminder |
+| Events | ✅ In Clubs: a time, a place and who's going. Home reminds you the day before, and "Add to calendar" sets an alarm. Everyone going is told if plans change. ⏳ Push or email reminders, and events outside clubs |
 | Posting to friends only | ⏳ An audience on each post: everyone, or people you pick |
 | Photo albums | ⏳ Name a set of photos on your profile |
 | Friend suggestions from your contacts | 🚫 We won't read your address book |
@@ -70,9 +70,9 @@ miss it.
 Today NoElons is mostly old Twitter with a good Instagram grid. To even it out, in this order:
 
 1. ✅ **Your feed, your rules.** A photos-only Home feels like Instagram, a text-only one like Twitter. Members pick.
-2. ✅ **Clubs** (Facebook), then **events** in them. Built on what's here already: lists, timelines and moderation.
+2. ✅ **Clubs** (Facebook), and **events** in them. Built on what's here already: lists, timelines and moderation.
 3. **"Today"** (Instagram): posts that disappear after 24 hours.
-4. **File storage and a background worker.** Not visible to members, but video and events' reminders both need them.
+4. **File storage and a background worker.** Not visible to members, but video needs both, and so do reminders by push or email.
 5. **Short video and Watch** (TikTok).
 
 ### And what else? The NoElons differentiators
@@ -136,6 +136,7 @@ people left their old platform.
 - Grouped notifications with an unread badge
 - Lists
 - Clubs: join, post, choose whether they reach your Home, and run your own with mods, rules and a public log
+- Events in clubs: a time, a place, who's going, changes and cancellations that reach everyone, and a calendar file
 - Reports, moderator queue, suspensions, public transparency log, the Charter
 - A Home you control: clubs, topics, kinds of post, hidden words, and how much of each person
 - Calm mode, JSON export, RSS, account deletion
@@ -152,7 +153,7 @@ people left their old platform.
 | --- | --- | --- |
 | **1 (next 6–8 weeks)** | Polish and growth loops | ✅ Infinite scroll, ✅ image lightbox, ✅ link preview cards, ✅ password reset, ✅ email verification, onboarding with starter packs, follow import, Web Push, PWA install |
 | **2** | Open network | ActivityPub federation (follow from Mastodon/Threads), `rel=me` verification, account migration, public read API |
-| **3** | Community | ✅ Clubs, events, Notes (long-form), polls, "Today" (24h posts), appeals flow, elected moderators |
+| **3** | Community | ✅ Clubs, ✅ events, Notes (long-form), polls, "Today" (24h posts), appeals flow, elected moderators |
 | **4** | Choice | ✅ A Home you control, opt-in custom feeds marketplace, composable labelers, E2EE DMs, video |
 
 ## Business model (no ads, no data sales)
