@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Ban, Flag, Link2, MoreHorizontal, Pencil, Pin, PinOff, Shield, Trash2, VolumeX } from "lucide-react";
+import { Ban, CircleHelp, Flag, Hash, Link2, MoreHorizontal, Pencil, Pin, PinOff, Repeat2, Shield, Trash2, VolumeX } from "lucide-react";
+import { followTopicAction, setAmountAction } from "@/app/actions/feed";
 import { deletePostAction, pinPostAction } from "@/app/actions/posts";
 import { blockAction, muteAction } from "@/app/actions/social";
 import type { FeedEntry } from "@/lib/feed-merge";
+import type { Why } from "@/lib/feed-settings";
 import { useFeed } from "./infinite";
 
 type Props = {
@@ -17,6 +19,9 @@ type Props = {
   isPinned: boolean;
   signedIn: boolean;
   isModerator: boolean;
+  /** In Home: what let this post in, and who shared it if it's a repost. */
+  why?: Why;
+  reposter?: { id: string; username: string };
 };
 
 export function PostMenu(props: Props) {
@@ -53,6 +58,7 @@ export function PostMenu(props: Props) {
     });
   }
 
+  const { why, reposter } = props;
   const item = "flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm font-semibold hover:bg-surface-2";
 
   return (
@@ -69,6 +75,28 @@ export function PostMenu(props: Props) {
       </button>
       {open ? (
         <div className="absolute right-0 top-7 z-30 w-60 overflow-hidden rounded-xl border border-line bg-surface py-1 shadow-card">
+          {why ? (
+            <div className="mb-1 border-b border-line pb-1">
+              <Link href="/settings/feed" className="flex gap-2.5 px-3.5 py-2.5 text-left text-sm hover:bg-surface-2">
+                <CircleHelp size={16} className="mt-0.5 shrink-0 text-muted" />
+                <span className="min-w-0 break-words">
+                  In your Home because you follow{" "}
+                  <strong>{why.kind === "topic" ? `#${why.tag}` : `@${reposter?.username ?? props.authorUsername}`}</strong>
+                  {why.kind === "repost" ? ", who reposted it" : ""}. <span className="font-semibold text-accent">Change your feed</span>
+                </span>
+              </Link>
+              {why.kind === "topic" ? (
+                <button type="button" className={item} onClick={() => run(null, () => followTopicAction(why.tag, false), (e) => e.topic === why.tag)}>
+                  <Hash size={16} className="shrink-0" /> <span className="min-w-0 truncate">Unfollow #{why.tag}</span>
+                </button>
+              ) : null}
+              {reposter ? (
+                <button type="button" className={item} onClick={() => run(null, () => setAmountAction(reposter.id, "no_reposts"), (e) => e.reposterId === reposter.id)}>
+                  <Repeat2 size={16} className="shrink-0" /> <span className="min-w-0 truncate">No reposts from @{reposter.username}</span>
+                </button>
+              ) : null}
+            </div>
+          ) : null}
           {props.isOwn ? (
             <>
               {props.canEdit ? (

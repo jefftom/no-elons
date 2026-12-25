@@ -55,6 +55,19 @@ The MVP proves the product works: a chronological Home, the photo Grid, the Char
 | Moderation minimum (mostly ✅) | CSAM reports used to sink under spam | S | — | ✅ A priority for every rule, the queue sorted by it and then by age, and an email to moderators for urgent reports. Still to do: `docs/MODERATION.md`, and a pager that wakes someone up |
 | Contrast tokens (✅ tokens fixed) | Primary buttons and every link failed AA | S | — | ✅ `globals.css` tokens. Still to do: a `tests/contrast.test.ts` guard so it can't regress |
 
+## Balancing the product
+
+Asked for on 2026-12-24: a more even mix of Twitter, Instagram, Facebook and TikTok, and members in control of their feed. [PRODUCT.md](PRODUCT.md) has the reasoning. In order:
+
+| What | Leans on | Effort | Depends on |
+|---|---|---|---|
+| Control your own feed (✅ 2026-12-25) | All four | M | — |
+| Clubs: a page, members, a timeline, and club mods | Facebook | L | — |
+| Events in clubs: time, place, who's going | Facebook | M | Clubs. Reminders need the worker |
+| "Today": 24-hour posts, with no view counts | Instagram | M | — |
+| Durable storage and the minimal worker (both listed below) | — | L | Hosting |
+| Short video, and Watch: full screen, swipe, newest first, and it ends | TikTok | L | Storage, worker |
+
 ## Next (2-8 weeks)
 
 **Before the first invite wave (closed alpha, ≤300 people):**
@@ -91,7 +104,7 @@ The MVP proves the product works: a chronological Home, the photo Grid, the Char
 
 | What | Effort | Depends on | Notes |
 |---|---|---|---|
-| Harassment and filter controls | L | A11y primitives | Reply policies, hidden replies, muted words, notification preferences |
+| Harassment and filter controls | L | A11y primitives | Reply policies, hidden replies, notification preferences. ✅ Hidden words in Home shipped 2026-12-25 |
 | Starter packs and `followMany` | L | Invites | Consent-based, public only |
 | Image variants and srcset | L | Storage | What's left of the "Reading experience" row. ✅ Shipped 2026-12-24: infinite scroll that survives Back, a photo viewer, a "N new posts" pill, a real caught-up marker, keyboard shortcuts |
 | Composer | L | — | Drafts, client-side resize. ✅ Link previews shipped 2026-12-24, with an SSRF-safe fetcher (`src/server/safe-fetch.ts`) that later work can reuse. Showing a linked NoElons post as a quote is a good follow-up |

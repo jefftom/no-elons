@@ -91,7 +91,7 @@ export function CaughtUp({ onSeen }: { onSeen: () => void }) {
       </span>
       <span>
         <span className="block font-display text-[17px] font-extrabold tracking-tight">You&apos;re all caught up</span>
-        <span className="block text-sm text-muted">That&apos;s everything new from people you follow. No filler, no “suggested for you”.</span>
+        <span className="block text-sm text-muted">That&apos;s everything new that you asked for. No filler, no “suggested for you”.</span>
       </span>
     </div>
   );
