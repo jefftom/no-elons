@@ -32,6 +32,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { Caption } from "../../lib/captions";
 import type { ClubRole } from "../../lib/clubs";
 import type { Amount } from "../../lib/feed-settings";
 import { uuidv7 } from "../../lib/ids";
@@ -267,6 +268,8 @@ export const posts = pgTable(
     /** The club's mods took it out of the club. It's still its author's post, on their profile. */
     takenOutAt: timestamp("taken_out_at", { withTimezone: true }),
     mediaCount: smallint("media_count").notNull().default(0),
+    /** Its one attachment is a video. */
+    hasVideo: boolean("has_video").notNull().default(false),
     linkPreviewId: uuid("link_preview_id").references(() => linkPreviews.id, { onDelete: "set null" }),
     likeCount: integer("like_count").notNull().default(0),
     repostCount: integer("repost_count").notNull().default(0),
@@ -290,6 +293,9 @@ export const posts = pgTable(
     index("posts_photos_idx")
       .on(newest(t.id))
       .where(sql`media_count > 0 and repost_of_id is null and deleted_at is null and removed_at is null`),
+    index("posts_videos_idx")
+      .on(newest(t.id))
+      .where(sql`has_video and repost_of_id is null and deleted_at is null and removed_at is null`),
     index("posts_club_idx")
       .on(t.clubId, newest(t.id))
       .where(sql`club_id is not null and reply_to_id is null and taken_out_at is null`),
@@ -411,14 +417,54 @@ export const postMedia = pgTable(
     altText: text("alt_text").notNull().default(""),
     /** Dominant colour, used as the placeholder while the image loads. */
     color: text("color").notNull().default("#888888"),
+    /** For a video. The keys above are then its cover, so whatever can show a photo can show it. */
+    videoKey: text("video_key"),
+    videoMs: integer("video_ms"),
+    hasSound: boolean("has_sound").notNull().default(false),
+    captions: jsonb("captions").$type<Caption[]>().notNull().default([]),
     createdAt: createdAt(),
   },
   (t) => [
+    index("post_media_video_key_idx").on(t.videoKey).where(sql`video_key is not null`),
     index("post_media_post_idx").on(t.postId, t.position),
     // The /media route checks a blob's post is still visible before serving it.
     index("post_media_storage_key_idx").on(t.storageKey),
     index("post_media_thumb_key_idx").on(t.thumbKey),
   ],
+);
+
+export const videoState = pgEnum("video_state", ["converting", "ready", "failed"]);
+
+/**
+ * Videos that have been sent to us but not posted yet. They're converted while
+ * their author writes. Posting one moves it to `post_media`; the rest are
+ * erased after a day.
+ */
+export const videoUploads = pgTable(
+  "video_uploads",
+  {
+    id: id(),
+    ownerId: uuid("owner_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    state: videoState("state").notNull().default("converting"),
+    /** 0 to 100. */
+    progress: smallint("progress").notNull().default(0),
+    /** Why it failed, in words for its author. */
+    problem: text("problem"),
+    videoKey: text("video_key"),
+    coverKey: text("cover_key"),
+    thumbKey: text("thumb_key"),
+    width: integer("width").notNull().default(0),
+    height: integer("height").notNull().default(0),
+    color: text("color").notNull().default("#888888"),
+    videoMs: integer("video_ms").notNull().default(0),
+    hasSound: boolean("has_sound").notNull().default(false),
+    /** The server converting it says so every few seconds. If that stops, so did the server. */
+    aliveAt: timestamp("alive_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("video_uploads_owner_idx").on(t.ownerId, t.id), index("video_uploads_video_key_idx").on(t.videoKey), index("video_uploads_cover_key_idx").on(t.coverKey), index("video_uploads_thumb_key_idx").on(t.thumbKey)],
 );
 
 /** An event as it was before a change. Times are ISO strings, because JSON has no dates. */
@@ -514,6 +560,7 @@ export const feedSettings = pgTable("feed_settings", {
   replies: boolean("replies").notNull().default(true),
   text: boolean("text").notNull().default(true),
   photos: boolean("photos").notNull().default(true),
+  videos: boolean("videos").notNull().default(true),
   links: boolean("links").notNull().default(true),
   hiddenWords: text("hidden_words")
     .array()

@@ -41,6 +41,8 @@ jobs:
       - run: npm ci
       - name: Typecheck
         run: npm run typecheck
+      - name: Install ffmpeg, which converts videos
+        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends ffmpeg
       - name: Start a storage server to test with
         run: docker compose --profile bucket up -d --wait bucket
       - name: Unit + integration tests
@@ -49,3 +51,25 @@ jobs:
         run: npm run db:reset
       - name: Production build
         run: npm run build
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the Docker image
+        run: docker build -t noelons .
+      - name: Start it, with a database
+        run: |
+          docker network create noelons
+          docker run -d --name db --network noelons -e POSTGRES_USER=noelons -e POSTGRES_PASSWORD=noelons -e POSTGRES_DB=noelons postgres:16-alpine
+          timeout 60 sh -c 'until docker exec db pg_isready -h 127.0.0.1 -U noelons; do sleep 1; done'
+          docker run -d --name app --network noelons -p 3000:3000 -e DATABASE_URL=postgres://noelons:noelons@db:5432/noelons -e PUBLIC_URL=http://localhost:3000 noelons
+          timeout 60 sh -c 'until curl -sf localhost:3000/api/ready; do sleep 1; done'
+      - name: Post a video to it, like a browser would
+        run: |
+          docker cp scripts/try-video.mjs app:/tmp/try-video.mjs
+          docker exec app node /tmp/try-video.mjs
+      - name: What the server said
+        if: always()
+        run: docker logs app

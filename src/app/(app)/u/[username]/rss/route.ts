@@ -13,6 +13,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ usernam
   const profile = await getProfile(username);
   if (!profile || profile.suspended) return new Response("Not found", { status: 404 });
   const origin = process.env.PUBLIC_URL ?? "http://localhost:3000";
+  const abs = (url: string) => escapeXml(new URL(url, origin).toString());
   const page = await profileFeed(profile.id, null, "posts", null, 30);
 
   const items = page.items
@@ -23,10 +24,16 @@ export async function GET(_req: Request, { params }: { params: Promise<{ usernam
       const text = post.contentWarning ? `[CW: ${post.contentWarning}]` : [...(event ?? []), post.body].filter(Boolean).join("\n");
       const images = post.contentWarning
         ? ""
-        : post.media.map((m) => `<p><img src="${escapeXml(new URL(m.url, origin).toString())}" alt="${escapeXml(m.alt)}"/></p>`).join("");
+        : post.media
+            .map((m) => {
+              const picture = `<img src="${abs(m.url)}" alt="${escapeXml(m.alt)}"/>`;
+              // Readers that can't play it show what's inside: the cover, which opens it.
+              return m.video ? `<p><video controls="controls" preload="none" poster="${abs(m.url)}" src="${abs(m.video.url)}"><a href="${abs(m.video.url)}">${picture}</a></video></p>` : `<p>${picture}</p>`;
+            })
+            .join("");
       const html = `<p>${escapeXml(text).replace(/\n/g, "<br/>")}</p>${images}`;
       return `<item>
-  <title>${escapeXml(shorten(text, 80) || "Photo")}</title>
+  <title>${escapeXml(shorten(text, 80) || (post.media[0]?.video ? "Video" : "Photo"))}</title>
   <link>${link}</link>
   <guid isPermaLink="true">${link}</guid>
   <pubDate>${post.createdAt.toUTCString()}</pubDate>

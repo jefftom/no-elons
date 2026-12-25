@@ -27,6 +27,8 @@ Start with `docs/ARCHITECTURE.md` (system design) and `docs/PRODUCT.md` (what we
   our own network.
 - Never call `storage.delete` from a service that lets go of a file. `eraseLater(tx, keys)` in the transaction, then `eraseNow(keys)`
   (`src/server/erasure.ts`), so it's still erased if storage is down. Files are only ever shown through `/media`.
+- A video is a `post_media` row whose `storage_key` is its cover. Anything that shows `post.media` has to look at `media.video`, and
+  anything about photos has to leave out `posts.has_video`. ffmpeg only ever runs through `src/server/video/convert.ts`.
 - User text is rendered via `PostBody` (tokenizer → React nodes). Never `dangerouslySetInnerHTML`.
 
 ## Product rules that are also code rules

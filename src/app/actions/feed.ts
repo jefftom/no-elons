@@ -27,6 +27,7 @@ export async function saveFeedAction(choices: FeedChoices): Promise<ActionResult
       replies: choices?.replies === true,
       text: choices?.text === true,
       photos: choices?.photos === true,
+      videos: choices?.videos === true,
       links: choices?.links === true,
       hiddenWords: String(choices?.hiddenWords ?? ""),
     });

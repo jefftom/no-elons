@@ -51,15 +51,15 @@ function datedPrefix(kind: string): string {
   return `${kind}/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
-/** Saves one photo's files. All of them or, if one won't save, none. */
-async function save(files: Record<string, Buffer>): Promise<void> {
-  const results = await Promise.allSettled(Object.entries(files).map(([key, data]) => storage.put(key, data, "image/webp")));
+/** Saves one upload's files. All of them or, if one won't save, none. */
+async function save(files: Record<string, Buffer>, type = "image/webp", what = "picture"): Promise<void> {
+  const results = await Promise.allSettled(Object.entries(files).map(([key, data]) => storage.put(key, data, type)));
   // Only once they've all finished: one that was still being written would survive the clean-up.
   const failed = results.find((r) => r.status === "rejected");
   if (!failed) return;
   await discard(Object.keys(files));
-  console.error("[media] couldn't save an image:", (failed.reason as Error).message);
-  throw new AppError("We couldn't save your picture. Try again in a minute.", "unavailable");
+  console.error(`[media] couldn't save a ${what}:`, (failed.reason as Error).message);
+  throw new AppError(`We couldn't save your ${what}. Try again in a minute.`, "unavailable");
 }
 
 export async function storePostPhoto(input: Buffer): Promise<StoredPhoto> {
@@ -83,6 +83,13 @@ export async function storePostPhoto(input: Buffer): Promise<StoredPhoto> {
   const thumbKey = `${prefix}/${id}_t.webp`;
   await save({ [storageKey]: full.data, [thumbKey]: thumb });
   return { storageKey, thumbKey, width: full.info.width, height: full.info.height, color: toHex(dominant) };
+}
+
+/** A video that server/video/convert.ts has made ready. */
+export async function storeVideo(mp4: Buffer): Promise<string> {
+  const key = `${datedPrefix("v")}/${uuidv7()}.mp4`;
+  await save({ [key]: mp4 }, "video/mp4", "video");
+  return key;
 }
 
 export type StoredTodayPhoto = { key: string; width: number; height: number; color: string };

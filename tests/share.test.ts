@@ -19,7 +19,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/server/auth/viewer", async (original) => ({ ...(await original<object>()), getViewerInfo: vi.fn(async () => null) }));
 
 const author = { id: "1", username: "maya", displayName: "Maya", avatarUrl: "/media/a.webp", role: "user" as const };
-const photo = { id: "m", url: "/media/p.webp", thumbUrl: "", width: 800, height: 600, alt: "A heron", color: "" };
+const photo = { id: "m", url: "/media/p.webp", thumbUrl: "", width: 800, height: 600, alt: "A heron", color: "", video: null };
 const post = (change: Partial<PostView>) =>
   ({ id: "p1", author, body: "hello", contentWarning: null, createdAt: new Date(0), state: "ok", media: [], ...change }) as PostView;
 const image = (card: { openGraph?: unknown }) => (card.openGraph as { images: Array<{ url: string }> }).images[0].url;
@@ -50,6 +50,7 @@ describe("share cards", () => {
     expect(postCard(post({ body: "", media: [photo] })).description).toBe("A heron");
     expect(postCard(post({ body: "", media: [{ ...photo, alt: "" }] })).description).toBe("A photo");
     expect(postCard(post({ body: "", media: [{ ...photo, alt: "" }, photo] })).description).toBe("2 photos");
+    expect(postCard(post({ body: "", media: [{ ...photo, alt: "", video: { url: "/media/v.mp4", ms: 9000, sound: true, captions: [] } }] })).description).toBe("A video");
   });
 
   it("says nothing about a post that can't be seen", () => {

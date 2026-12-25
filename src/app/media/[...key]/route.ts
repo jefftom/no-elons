@@ -1,9 +1,9 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, or, sql } from "drizzle-orm";
 import { getViewer } from "@/server/auth/viewer";
 import { db } from "@/server/db";
-import { users } from "@/server/db/schema";
+import { users, videoUploads } from "@/server/db/schema";
 import { photoExpiry } from "@/server/services/today";
-import { isValidKey, storage } from "@/server/storage";
+import { isValidKey, storage, type OpenFile } from "@/server/storage";
 
 /**
  * The only way to a member's file. A key's bytes never change (a new upload
@@ -15,16 +15,31 @@ import { isValidKey, storage } from "@/server/storage";
 async function isVisible(key: string): Promise<boolean> {
   if (key.startsWith("l/")) return linkImageVisible(key);
   if (isProfileImage(key)) return profileImageVisible(key);
-  if (!key.startsWith("p/")) return false;
+  if (!isPostFile(key)) return false;
   const [row] = await db.execute<{ ok: boolean }>(sql`
     select (p.deleted_at is null and p.removed_at is null and u.suspended_at is null) as ok
     from post_media m
     join posts p on p.id = m.post_id
     join users u on u.id = p.author_id
-    where m.storage_key = ${key} or m.thumb_key = ${key}
+    where ${key.startsWith("v/") ? sql`m.video_key = ${key}` : sql`m.storage_key = ${key} or m.thumb_key = ${key}`}
     limit 1
   `);
   return row?.ok === true;
+}
+
+/** Photos, and the covers of videos, are kept under p/, and videos under v/. */
+const isPostFile = (key: string) => key.startsWith("p/") || key.startsWith("v/");
+
+/** A video that isn't posted yet is only for the person who's posting it. */
+async function isOwnUpload(key: string): Promise<boolean> {
+  const viewer = await getViewer();
+  if (!viewer) return false;
+  const [mine] = await db
+    .select({ id: videoUploads.id })
+    .from(videoUploads)
+    .where(and(eq(videoUploads.ownerId, viewer.id), or(eq(videoUploads.videoKey, key), eq(videoUploads.coverKey, key))))
+    .limit(1);
+  return !!mine;
 }
 
 /** Avatars are kept under a/, banners under b/. */
@@ -78,16 +93,42 @@ async function cacheRule(key: string): Promise<string | null> {
     return age === null ? moderatorsOnly() : `private, max-age=${age}`;
   }
   if (await isVisible(key)) return "public, max-age=86400";
+  if (isPostFile(key)) return (await isOwnUpload(key)) ? "private, no-store" : null;
   return isProfileImage(key) ? moderatorsOnly() : null;
 }
 
-export async function GET(_req: Request, { params }: { params: Promise<{ key: string[] }> }) {
+const SAFE = {
+  "X-Content-Type-Options": "nosniff",
+  "Content-Security-Policy": "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'",
+};
+
+/** Players ask for a video piece by piece, and Safari won't play one that can't be asked for that way. */
+async function videoResponse(req: Request, key: string, cache: string): Promise<Response> {
+  const found = await storage.open(key, req.headers.get("range"), req.signal);
+  if (!found) return notFound();
+  if (found === "bad range") return new Response(null, { status: 416, headers: { "Cache-Control": "no-store" } });
+  const { body, size, part }: OpenFile = found;
+  return new Response(body, {
+    status: part ? 206 : 200,
+    headers: {
+      ...SAFE,
+      "Content-Type": "video/mp4",
+      "Cache-Control": cache,
+      "Accept-Ranges": "bytes",
+      "Content-Length": String(part ? part.end - part.start + 1 : size),
+      ...(part ? { "Content-Range": `bytes ${part.start}-${part.end}/${size}` } : {}),
+    },
+  });
+}
+
+export async function GET(req: Request, { params }: { params: Promise<{ key: string[] }> }) {
   const key = (await params).key.join("/");
   if (!isValidKey(key)) return notFound();
   const cache = await cacheRule(key);
   if (!cache) return notFound();
   let data: Buffer | null;
   try {
+    if (key.endsWith(".mp4")) return await videoResponse(req, key, cache);
     data = await storage.get(key);
   } catch (err) {
     console.error("[media] storage isn't working:", (err as Error).message);
@@ -96,10 +137,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ key: st
   if (!data) return notFound();
   return new Response(new Uint8Array(data), {
     headers: {
+      ...SAFE,
       "Content-Type": "image/webp",
       "Cache-Control": cache,
-      "X-Content-Type-Options": "nosniff",
-      "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'",
     },
   });
 }

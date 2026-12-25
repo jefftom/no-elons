@@ -22,6 +22,8 @@ ENV NODE_ENV=production \
     PORT=3000 \
     HOSTNAME=0.0.0.0 \
     MEDIA_DIR=/data/media
+# Converts members' videos.
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
 RUN groupadd --system app && useradd --system --gid app app && mkdir -p /data/media && chown app:app /data/media
 
 COPY --from=build --chown=app:app /app/.next/standalone ./

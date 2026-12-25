@@ -24,8 +24,9 @@ const SWITCHES: { title: string; items: { key: Switch; label: string; hint: stri
   {
     title: "Kinds of post",
     items: [
-      { key: "text", label: "Text", hint: "Words, with no photo or link." },
+      { key: "text", label: "Text", hint: "Words, with no photo, video or link." },
       { key: "photos", label: "Photos", hint: "Anything with a photo in it." },
+      { key: "videos", label: "Videos", hint: "Up to a minute long. They only play when you press play." },
       { key: "links", label: "Links", hint: "Posts that point somewhere else." },
     ],
   },
@@ -266,7 +267,7 @@ export function FeedControls({ settings, people, clubs, suggestions }: Props) {
             onClick={() => {
               if (!window.confirm("Go back to the plain Home? This clears your topics, hidden words and every choice on this page, and keeps your clubs’ posts out of Home.")) return;
               run("rules", resetFeedAction, () => {
-                setSwitches({ today: true, reposts: true, replies: true, text: true, photos: true, links: true });
+                setSwitches({ today: true, reposts: true, replies: true, text: true, photos: true, videos: true, links: true });
                 setWords("");
               });
             }}
@@ -279,6 +280,6 @@ export function FeedControls({ settings, people, clubs, suggestions }: Props) {
   );
 }
 
-function pick({ today, reposts, replies, text, photos, links }: Record<Switch, boolean>) {
-  return { today, reposts, replies, text, photos, links };
+function pick({ today, reposts, replies, text, photos, videos, links }: Record<Switch, boolean>) {
+  return { today, reposts, replies, text, photos, videos, links };
 }

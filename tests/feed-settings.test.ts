@@ -72,7 +72,7 @@ describe("feed rules in words", () => {
 
 const bodies = (page: { items: { post: { body: string } }[] }) => page.items.map((i) => i.post.body);
 const at = (iso: string) => ({ createdAt: new Date(iso) });
-const choose = (change: Partial<FeedChoices> = {}): FeedChoices => ({ today: true, reposts: true, replies: true, text: true, photos: true, links: true, hiddenWords: "", ...change });
+const choose = (change: Partial<FeedChoices> = {}): FeedChoices => ({ today: true, reposts: true, replies: true, text: true, photos: true, videos: true, links: true, hiddenWords: "", ...change });
 
 describe.skipIf(!dbAvailable())("a Home you control", () => {
   beforeEach(truncateAll);
@@ -104,7 +104,8 @@ describe.skipIf(!dbAvailable())("a Home you control", () => {
     expect(await home({ photos: false })).toEqual(["mine", "reply", "see https://example.com/x", "words"]);
     expect(await home({ links: false })).toEqual(all.filter((b) => !b.startsWith("see")));
     expect(await home({ text: false, links: false })).toEqual(["mine", "photo https://example.com/y", "their photo"]);
-    await expect(saveFeedSettings(me.id, choose({ text: false, photos: false, links: false }))).rejects.toThrow("at least one kind");
+    expect(await home({ text: false, photos: false, links: false })).toEqual(["mine"]);
+    await expect(saveFeedSettings(me.id, choose({ text: false, photos: false, videos: false, links: false }))).rejects.toThrow("at least one kind");
   });
 
   it("adds posts from topics you follow, in time order, and says why each one is there", async () => {
@@ -262,7 +263,7 @@ describe.skipIf(!dbAvailable())("a Home you control", () => {
     await expect(saveFeedSettings(me.id, choose({ hiddenWords: "x".repeat(51) }))).rejects.toThrow("50 characters");
     await expect(saveFeedSettings(me.id, choose({ hiddenWords: Array.from({ length: 101 }, (_, i) => `w${i}`).join("\n") }))).rejects.toThrow("up to 100");
     await expect(followTopic(me.id, "not a tag")).rejects.toThrow("hashtags");
-    const mine = { today: true, reposts: false, replies: true, text: true, photos: true, links: true, hiddenWords: ["spoilers"], topics: ["birding"] };
+    const mine = { today: true, reposts: false, replies: true, text: true, photos: true, videos: true, links: true, hiddenWords: ["spoilers"], topics: ["birding"] };
     expect(await getFeedSettings(me.id)).toEqual(mine);
     expect((await exportUserData(me.id, "https://example.com"))?.homeFeed).toEqual({ ...mine, people: [{ username: friend.username, amount: "daily" }] });
 

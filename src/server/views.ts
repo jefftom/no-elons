@@ -3,6 +3,7 @@
  * consume them. Nothing here touches the database, so the same views can be
  * served from a JSON API or ActivityPub later.
  */
+import type { Caption } from "@/lib/captions";
 import type { Amount, Why } from "@/lib/feed-settings";
 import type { Paper } from "@/lib/today";
 import type { linkPreviews, users } from "./db/schema";
@@ -39,6 +40,8 @@ export type MediaView = {
   height: number;
   alt: string;
   color: string;
+  /** Set when this is a video. Everything above then describes its cover. */
+  video: { url: string; ms: number; sound: boolean; captions: Caption[] } | null;
 };
 
 export type LinkView = {

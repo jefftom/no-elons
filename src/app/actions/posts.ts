@@ -34,6 +34,15 @@ function requireId(id: unknown): string {
   return id;
 }
 
+/** Captions arrive as JSON. createPost checks what's in it. */
+function readJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
 export async function createPostAction(fd: FormData): Promise<ActionResult<{ postId: string }>> {
   return guarded(async () => {
     const viewer = await viewerOrThrow();
@@ -47,6 +56,7 @@ export async function createPostAction(fd: FormData): Promise<ActionResult<{ pos
       const data = await fileBuffer(files[i]);
       if (data) media.push({ data, alt: alts[i] ?? "" });
     }
+    const videoId = str(fd, "video");
     const replyToId = str(fd, "replyToId") || null;
     const quoteOfId = str(fd, "quoteOfId") || null;
     const clubId = str(fd, "clubId") || null;
@@ -58,6 +68,7 @@ export async function createPostAction(fd: FormData): Promise<ActionResult<{ pos
       quoteOfId: quoteOfId ? requireId(quoteOfId) : null,
       clubId,
       media,
+      video: videoId ? { uploadId: videoId, alt: str(fd, "alt"), captions: readJson(str(fd, "captions")) } : null,
     });
     if (str(fd, "linkPreview") !== "off") await addLinkPreview(postId);
     refresh();

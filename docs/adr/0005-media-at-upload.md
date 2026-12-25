@@ -19,5 +19,5 @@ CDN later, with CDN purge on moderation).
 ## Consequences
 
 - Serving is static and CDN-friendly, and a privacy guarantee (no EXIF/GPS) is enforced structurally.
-- Upload requests take a few hundred ms per photo. Video will need an async job pipeline.
+- Upload requests take a few hundred ms per photo. Video is different: see [ADR 10](0010-videos-while-you-write.md).
 - Changing variant sizes later needs a backfill job (originals aren't kept, by choice: less to leak).
