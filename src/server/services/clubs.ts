@@ -16,6 +16,7 @@ import { clubBans, clubMembers, clubs, moderationActions, posts, users } from ".
 import { AppError, isUniqueViolation } from "../errors";
 import { toPickedSummary, toUserSummary, type UserSummary } from "../views";
 import { mustConfirmEmail } from "./email-address";
+import { leaveClubEvents } from "./event-rows";
 
 type ClubRow = typeof clubs.$inferSelect;
 
@@ -179,7 +180,10 @@ const countMembers = (tx: Executor, clubId: string, by: 1 | -1) =>
 
 async function dropMember(tx: Executor, clubId: string, userId: string): Promise<boolean> {
   const gone = await tx.delete(clubMembers).where(and(eq(clubMembers.clubId, clubId), eq(clubMembers.userId, userId))).returning();
-  if (gone.length) await countMembers(tx, clubId, -1);
+  if (gone.length) {
+    await countMembers(tx, clubId, -1);
+    await leaveClubEvents(tx, clubId, userId);
+  }
   return gone.length > 0;
 }
 
@@ -337,7 +341,7 @@ export async function leaveAllClubs(tx: Executor, userId: string): Promise<void>
 }
 
 /** The club someone is about to post in, once we know they may. Null when it was taken down and only the conversation is left. */
-export async function clubForPosting(clubId: string, userId: string, doing: "post" | "reply"): Promise<string | null> {
+export async function clubForPosting(clubId: string, userId: string, doing: "post" | "reply" | "change events"): Promise<string | null> {
   const [club] = await db.select().from(clubs).where(eq(clubs.id, clubId));
   if (club?.removedAt && doing === "reply") return null;
   if (!club || club.removedAt) throw new AppError("That club isn't available.", "not_found");

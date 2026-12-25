@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
+import { Avatar } from "@/components/avatar";
 import { Composer } from "@/components/composer";
 import { PageHeader } from "@/components/page-header";
 import { PostCard, Tombstone } from "@/components/post-card";
 import { getViewerInfo } from "@/server/auth/viewer";
+import { eventGuestList, type EventGuest } from "@/server/services/events";
 import { getPost, getThread, resolveRepost } from "@/server/services/feeds";
 import { isUuid, parseCursor } from "@/lib/ids";
 import { postCard } from "@/lib/share";
@@ -31,10 +33,12 @@ export default async function PostPage({ params, searchParams }: Props) {
   const { ancestors, post, selfThread, replies, nextCursor } = thread;
   // A post that was taken out of its club is on its own now, so anyone can reply to it.
   const club = post.club && !post.club.takenOut ? post.club : null;
+  // Who's going is for the club's members.
+  const guests = viewer && post.event && post.club?.joined ? await eventGuestList(post.id, viewer.id, null, 12) : null;
 
   return (
     <>
-      <PageHeader title="Post" back />
+      <PageHeader title={post.event ? "Event" : "Post"} back />
       {ancestors.length ? (
         <div>
           {ancestors.map((a) =>
@@ -48,6 +52,7 @@ export default async function PostPage({ params, searchParams }: Props) {
       ) : null}
 
       {post.state === "ok" ? <PostCard item={{ key: post.id, post }} viewer={viewer} variant="focus" /> : <Tombstone post={post} />}
+      {guests ? <Guests postId={post.id} guests={guests.items} more={!!guests.next} /> : null}
 
       {selfThread.length ? (
         <div className="border-b border-line">
@@ -104,5 +109,21 @@ export default async function PostPage({ params, searchParams }: Props) {
         <p className="px-4 py-6 text-center text-sm text-muted">That&apos;s the whole conversation.</p>
       ) : null}
     </>
+  );
+}
+
+function Guests({ postId, guests, more }: { postId: string; guests: EventGuest[]; more: boolean }) {
+  if (!guests.length) return null;
+  return (
+    <Link href={`/p/${postId}/going`} className="flex items-center gap-3 border-b border-line px-4 py-3 hover:bg-surface-2/50">
+      <span className="flex -space-x-2">
+        {guests.slice(0, 8).map((g) => (
+          <span key={g.id} title={g.displayName} className="rounded-full ring-2 ring-bg">
+            <Avatar user={g} size={32} />
+          </span>
+        ))}
+      </span>
+      <span className="ml-auto text-sm font-semibold text-accent">{more || guests.length > 8 ? "See everyone who’s going" : "See who’s going"}</span>
+    </Link>
   );
 }

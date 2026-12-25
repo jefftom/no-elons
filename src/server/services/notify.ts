@@ -32,6 +32,19 @@ export async function notify(
   });
 }
 
+/** The same news for many people at once, without asking the database about each of them. */
+export async function notifyAll(tx: Executor, n: { recipientIds: string[]; actorId: string; type: NotificationType; postId: string }): Promise<void> {
+  const shut = await tx.execute<{ id: string }>(sql`
+    select blocker_id as id from ${blocks} where blocked_id = ${n.actorId}
+    union select blocked_id from ${blocks} where blocker_id = ${n.actorId}
+    union select muter_id from ${mutes} where muted_id = ${n.actorId}
+  `);
+  const silenced = new Set([n.actorId, ...shut.map((r) => r.id)]);
+  const rows = n.recipientIds.filter((id) => !silenced.has(id)).map((recipientId) => ({ recipientId, actorId: n.actorId, type: n.type, postId: n.postId }));
+  // Postgres takes 65,534 values in a statement.
+  for (let i = 0; i < rows.length; i += 5_000) await tx.insert(notifications).values(rows.slice(i, i + 5_000));
+}
+
 /** Undo a notification when its cause is undone (unlike, un-repost). */
 export async function unnotify(
   tx: Executor,

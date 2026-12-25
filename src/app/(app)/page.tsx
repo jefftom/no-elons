@@ -2,15 +2,18 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { Clock, Images, Scale, SlidersHorizontal, Sparkles } from "lucide-react";
 import { Composer } from "@/components/composer";
+import { EventRow } from "@/components/event-card";
 import { EmptyState, Feed } from "@/components/feed";
 import { FindPeople } from "@/components/find-people";
 import { StopSign } from "@/components/logo";
 import { PageHeader } from "@/components/page-header";
 import { getViewer, getViewerInfo } from "@/server/auth/viewer";
 import { clubsOf } from "@/server/services/clubs";
+import { goingTo } from "@/server/services/events";
 import { everyoneFeed, homeFeed } from "@/server/services/feeds";
 import { getFeedSettings, limitedPeople } from "@/server/services/feed-settings";
 import { whoToFollow } from "@/server/services/relationships";
+import { DAY } from "@/lib/events";
 import { isPlainFeed } from "@/lib/feed-settings";
 import { parseCursor } from "@/lib/ids";
 import { FOLLOW_GOAL, HIDE_FIND_PEOPLE_COOKIE } from "@/lib/onboarding";
@@ -37,12 +40,13 @@ export default async function HomePage({ searchParams }: Props) {
 
   const { followingCount, postCount } = (await getViewer())!;
   const suggest = !cursor && followingCount < FOLLOW_GOAL && !(await cookies()).has(HIDE_FIND_PEOPLE_COOKIE);
-  const [page, people, settings, limited, clubs] = await Promise.all([
+  const [page, people, settings, limited, clubs, soon] = await Promise.all([
     homeFeed(viewer.id, cursor),
     suggest ? whoToFollow(viewer.id, 6) : [],
     getFeedSettings(viewer.id),
     limitedPeople(viewer.id),
     clubsOf(viewer.id),
+    cursor ? [] : goingTo(viewer.id, { within: DAY, limit: 3 }),
   ]);
   return (
     <>
@@ -75,6 +79,14 @@ export default async function HomePage({ searchParams }: Props) {
         <p role="status" className="m-4 rounded-xl bg-repost-soft px-3.5 py-2.5 text-[15px] font-semibold text-repost">
           Email confirmed. Thanks!
         </p>
+      ) : null}
+      {soon.length ? (
+        <section className="border-b border-line bg-accent-soft/40 pt-2.5 pb-1">
+          <h2 className="px-4 text-[13px] font-semibold text-muted">You said you&apos;re going</h2>
+          {soon.map((p) => (
+            <EventRow key={p.id} post={p} yours />
+          ))}
+        </section>
       ) : null}
       {!cursor ? (
         <div className="border-b border-line">

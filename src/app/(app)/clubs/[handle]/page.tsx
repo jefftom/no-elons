@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { ChevronDown, Users } from "lucide-react";
+import { CalendarPlus, ChevronDown, Users } from "lucide-react";
 import { ClubInHome, JoinButton } from "@/components/club-buttons";
 import { members } from "@/components/club-row";
 import { Composer } from "@/components/composer";
+import { EventRow } from "@/components/event-card";
 import { EmptyState, Feed } from "@/components/feed";
 import { PageHeader } from "@/components/page-header";
 import { PostBody } from "@/components/post-body";
@@ -14,6 +15,7 @@ import { shareCard } from "@/lib/share";
 import { shorten } from "@/lib/text";
 import { getViewerInfo } from "@/server/auth/viewer";
 import { clubStaff, getClub } from "@/server/services/clubs";
+import { clubEvents } from "@/server/services/events";
 import { clubFeed } from "@/server/services/feeds";
 
 type Props = { params: Promise<{ handle: string }>; searchParams: Promise<{ cursor?: string }> };
@@ -29,7 +31,11 @@ export default async function ClubPage({ params, searchParams }: Props) {
   const club = await getClub((await params).handle, viewer?.id ?? null);
   if (!club) notFound();
   const cursor = parseCursor((await searchParams).cursor);
-  const [page, staff] = await Promise.all([clubFeed(club.id, viewer?.id ?? null, cursor), clubStaff(club.id)]);
+  const [page, staff, coming] = await Promise.all([
+    clubFeed(club.id, viewer?.id ?? null, cursor),
+    clubStaff(club.id),
+    cursor ? null : clubEvents(club.id, viewer?.id ?? null, { onlyOn: true, limit: 3 }),
+  ]);
   const { membership } = club;
   const runs = runsClub(membership?.role);
   const base = `/clubs/${club.handle}`;
@@ -83,6 +89,9 @@ export default async function ClubPage({ params, searchParams }: Props) {
           {club.shutOut ? <p className="rounded-xl bg-surface-2 px-3.5 py-2.5 text-sm">This club&apos;s mods removed you, so you can&apos;t rejoin or post here. You can still read it.</p> : null}
           {membership ? <ClubInHome club={club} inHome={membership.inHome} label={<span className="font-semibold">Show its posts in your Home</span>} /> : null}
           <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            <Link href={`${base}/events`} className={quiet}>
+              Events
+            </Link>
             <Link href={`${base}/people`} className={quiet}>
               People
             </Link>
@@ -102,9 +111,27 @@ export default async function ClubPage({ params, searchParams }: Props) {
           </p>
         </section>
       ) : null}
+      {coming?.items.length ? (
+        <section className="border-b border-line pb-2">
+          <div className="flex items-baseline justify-between px-4 pt-4 pb-1">
+            <h2 className="font-display text-xl font-extrabold tracking-tight">Coming up</h2>
+            <Link href={`${base}/events`} className="text-sm font-semibold text-accent hover:underline">
+              All events
+            </Link>
+          </div>
+          {coming.items.map((p) => (
+            <EventRow key={p.id} post={p} />
+          ))}
+        </section>
+      ) : null}
       {viewer && membership && !club.closed && !cursor ? (
         <div className="border-b border-line">
           <Composer viewer={viewer} clubId={club.id} placeholder={`Post in ${club.name}`} />
+          <p className="px-4 pb-3 pl-[72px]">
+            <Link href={`${base}/events/new`} className="inline-flex items-center gap-1.5 text-sm font-semibold text-accent hover:underline">
+              <CalendarPlus size={16} /> Make an event
+            </Link>
+          </p>
         </div>
       ) : null}
       <Feed

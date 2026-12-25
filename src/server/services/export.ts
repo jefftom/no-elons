@@ -5,9 +5,10 @@
  */
 import { asc, desc, eq, inArray } from "drizzle-orm";
 import { db } from "../db";
-import { blocks, bookmarks, clubs, follows, invites, likes, listMembers, lists, mutes, postMedia, postRevisions, posts, users } from "../db/schema";
+import { blocks, bookmarks, clubs, eventGuests, events, follows, invites, likes, listMembers, lists, mutes, postMedia, postRevisions, posts, users } from "../db/schema";
 import { mediaUrl } from "../storage";
 import { clubsOf } from "./clubs";
+import { eventRevision } from "./event-rows";
 import { getFeedSettings, limitedPeople } from "./feed-settings";
 import { invitedBy } from "./signups";
 
@@ -34,14 +35,18 @@ export async function exportUserData(userId: string, origin: string) {
     db.select().from(lists).where(eq(lists.ownerId, userId)),
   ]);
   const clubIds = [...new Set(live.map((p) => p.clubId).filter((x): x is string => !!x))];
-  const [homeFeed, seenLess, inviter, myInvites, myClubs, postedIn] = await Promise.all([
+  const clubPosts = live.filter((p) => p.clubId).map((p) => p.id);
+  const [homeFeed, seenLess, inviter, myInvites, myClubs, postedIn, myEvents, goingTo] = await Promise.all([
     getFeedSettings(userId),
     limitedPeople(userId),
     invitedBy(userId),
     db.select().from(invites).where(eq(invites.inviterId, userId)).orderBy(asc(invites.id)),
     clubsOf(userId),
     clubIds.length ? db.select({ id: clubs.id, handle: clubs.handle }).from(clubs).where(inArray(clubs.id, clubIds)) : [],
+    clubPosts.length ? db.select().from(events).where(inArray(events.postId, clubPosts)) : [],
+    db.select({ event: events, at: eventGuests.createdAt }).from(eventGuests).innerJoin(events, eq(events.postId, eventGuests.postId)).where(eq(eventGuests.userId, userId)).orderBy(asc(events.startsAt)),
   ]);
+  const eventOf = new Map(myEvents.map((e) => [e.postId, { ...eventRevision(e), cancelledAt: e.cancelledAt?.toISOString() ?? null }]));
   const clubHandle = new Map(postedIn.map((c) => [c.id, c.handle]));
   const listIds = myLists.map((l) => l.id);
   const members = listIds.length
@@ -76,11 +81,12 @@ export async function exportUserData(userId: string, origin: string) {
       quoteOf: p.quoteOfId,
       repostOf: p.repostOfId,
       club: p.clubId ? { handle: clubHandle.get(p.clubId) ?? null, takenOutAt: p.takenOutAt?.toISOString() ?? null } : null,
+      event: eventOf.get(p.id) ?? null,
       createdAt: p.createdAt.toISOString(),
       editedAt: p.editedAt?.toISOString() ?? null,
       removedByModerators: p.removedAt ? { at: p.removedAt.toISOString(), rule: p.removalRule } : null,
       media: media.filter((m) => m.postId === p.id).map((m) => ({ url: abs(m.storageKey), alt: m.altText, width: m.width, height: m.height })),
-      previousVersions: revisions.filter((r) => r.postId === p.id).map((r) => ({ body: r.body, contentWarning: r.contentWarning, publishedAt: r.publishedAt.toISOString() })),
+      previousVersions: revisions.filter((r) => r.postId === p.id).map((r) => ({ body: r.body, contentWarning: r.contentWarning, event: r.event, publishedAt: r.publishedAt.toISOString() })),
     })),
     likes: myLikes.map((l) => ({ postId: l.postId, at: l.at.toISOString() })),
     bookmarks: myBookmarks.map((b) => ({ postId: b.postId, at: b.at.toISOString() })),
@@ -90,6 +96,8 @@ export async function exportUserData(userId: string, origin: string) {
     mutes: myMutes.map((m) => m.username),
     homeFeed: { ...homeFeed, people: seenLess.map((p) => ({ username: p.username, amount: p.amount })) },
     clubs: myClubs.map((c) => ({ handle: c.handle, name: c.name, role: c.role, inHome: c.inHome })),
+    // Not who else is going: that's theirs.
+    goingTo: goingTo.map((g) => ({ postId: g.event.postId, title: g.event.title, startsAt: g.event.startsAt.toISOString(), since: g.at.toISOString() })),
     invites: myInvites.map((i) => ({ createdAt: i.createdAt.toISOString(), peopleJoined: i.uses })),
     lists: myLists.map((l) => ({
       name: l.name,

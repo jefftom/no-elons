@@ -11,6 +11,7 @@ import { db, type Executor } from "../db";
 import { blocks, follows, mutes, notifications, users } from "../db/schema";
 import { AppError } from "../errors";
 import { toUserSummary, type Relationship, type UserSummary } from "../views";
+import { leaveEachOthersEvents } from "./event-rows";
 import { notify } from "./notify";
 
 /** Authors whose content the viewer should never see: blocked either way, or muted. */
@@ -137,6 +138,7 @@ export async function block(viewerId: string, targetId: string): Promise<void> {
     await tx.insert(blocks).values({ blockerId: viewerId, blockedId: targetId }).onConflictDoNothing();
     await removeFollow(tx, viewerId, targetId);
     await removeFollow(tx, targetId, viewerId);
+    await leaveEachOthersEvents(tx, viewerId, targetId);
   });
 }
 

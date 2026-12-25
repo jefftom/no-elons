@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { AtSign, Bell, Heart, MessageCircle, Quote, Repeat2, UserPlus } from "lucide-react";
+import { AtSign, Bell, CalendarClock, CalendarX2, Heart, MessageCircle, Quote, Repeat2, UserPlus } from "lucide-react";
 import { markAllReadAction } from "@/app/actions/social";
 import { Avatar } from "@/components/avatar";
+import { EventTime } from "@/components/event-time";
 import { EmptyState } from "@/components/feed";
 import { PageHeader } from "@/components/page-header";
 import { PostCard } from "@/components/post-card";
@@ -19,6 +20,8 @@ const META: Record<NotificationView["type"], { icon: React.ReactNode; verb: stri
   reply: { icon: <MessageCircle size={20} />, verb: "replied", color: "text-accent" },
   quote: { icon: <Quote size={20} />, verb: "quoted your post", color: "text-accent" },
   mention: { icon: <AtSign size={20} />, verb: "mentioned you", color: "text-accent" },
+  event_change: { icon: <CalendarClock size={20} />, verb: "changed an event you’re going to", color: "text-accent" },
+  event_cancel: { icon: <CalendarX2 size={20} />, verb: "cancelled an event you were going to", color: "text-danger" },
 };
 
 export default async function NotificationsPage({ searchParams }: { searchParams: Promise<{ cursor?: string }> }) {
@@ -82,7 +85,13 @@ export default async function NotificationsPage({ searchParams }: { searchParams
                     {n.actors.length > 1 ? ` and ${n.actors.length - 1} ${n.actors.length === 2 ? "other" : "others"}` : ""} {meta.verb} ·{" "}
                     <RelativeTime date={n.createdAt} className="text-muted" />
                   </p>
-                  {n.post ? (
+                  {n.post?.event ? (
+                    <Link href={`/p/${n.post.id}`} className="mt-1 block text-[15px] text-muted hover:text-ink">
+                      <bdi className="font-semibold">{n.post.event.title}</bdi>
+                      <br />
+                      <EventTime event={n.post.event} /> · <bdi>{n.post.event.place}</bdi>
+                    </Link>
+                  ) : n.post ? (
                     <Link href={`/p/${n.post.id}`} className="mt-1 line-clamp-3 block text-[15px] text-muted hover:text-ink">
                       {n.post.body || (n.post.media.length ? "📷 Photo" : "")}
                     </Link>

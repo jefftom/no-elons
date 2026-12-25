@@ -63,8 +63,9 @@ Asked for on 2026-12-24: a more even mix of Twitter, Instagram, Facebook and Tik
 |---|---|---|---|
 | Control your own feed (✅ 2026-12-25) | All four | M | — |
 | Clubs: a page, members, a timeline, and club mods (✅ 2026-12-25) | Facebook | L | — |
-| Events in clubs: time, place, who's going | Facebook | M | Clubs. Reminders need the worker |
-| Telling people when a club takes their post out or removes them. Today it only shows on the post and the club's page | Facebook | S | A notification that doesn't name who did it |
+| Events in clubs: time, place, who's going, a reminder on Home and a calendar file (✅ 2026-12-25) | Facebook | M | — |
+| Event reminders by push or email, and finding events in search (only what they're about is searched now, not their name or place) | Facebook | S | Worker for the reminders |
+| Telling people when a club takes their post out or removes them, or an event they were going to is taken down. Today it only shows on the post and the club's page | Facebook | S | A notification that doesn't name who did it |
 | Private clubs. The first thing here that not everyone can read, so every feed, search, link preview and export needs a check | Facebook | L | — |
 | "Today": 24-hour posts, with no view counts | Instagram | M | — |
 | Durable storage and the minimal worker (both listed below) | — | L | Hosting |

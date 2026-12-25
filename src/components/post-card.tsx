@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { Hash, Pin, Repeat2, ShieldCheck, Users } from "lucide-react";
+import { canChangeEvent, eventState } from "@/lib/events";
 import { editWindowOpen } from "@/lib/limits";
 import { ruleTitle } from "@/lib/rules";
 import type { FeedItem, PostClub, PostView, UserSummary } from "@/server/views";
 import { Avatar } from "./avatar";
+import { EventCard, EventLine } from "./event-card";
 import { LinkCard, LinkLine } from "./link-card";
 import { MediaGrid } from "./media-grid";
 import { PostActions } from "./post-actions";
@@ -97,6 +99,7 @@ export function QuoteCard({ quote }: { quote: PostView["quote"] }) {
           </div>
         )}
       </div>
+      {!quote.contentWarning && quote.event ? <EventLine event={quote.event} /> : null}
       {!quote.contentWarning && quote.link ? <LinkLine link={quote.link} /> : null}
       {!quote.contentWarning && quote.media.length ? (
         <div className="-mt-1 grid grid-cols-4 gap-0.5">
@@ -148,7 +151,8 @@ export function PostCard({ item, viewer, variant = "feed", threadLine = false }:
       authorId={post.author.id}
       authorUsername={post.author.username}
       isOwn={isOwn}
-      canEdit={isOwn && editWindowOpen(post.createdAt)}
+      canEdit={isOwn && (post.event ? canChangeEvent(post.event, post.club) : editWindowOpen(post.createdAt))}
+      event={post.event ? { open: ["ahead", "on"].includes(eventState(post.event)), others: post.event.goingCount - (post.event.going ? 1 : 0) } : undefined}
       isPinned={!!pinned}
       signedIn={!!viewer}
       isModerator={viewer?.role === "moderator" || viewer?.role === "admin"}
@@ -181,6 +185,7 @@ export function PostCard({ item, viewer, variant = "feed", threadLine = false }:
       }}
     />
   ) : null;
+  const event = post.event ? <EventCard postId={post.id} event={post.event} club={post.club} /> : null;
   const replyContext = post.replyTo?.username ? (
     <div className="mt-0.5 text-sm text-muted">
       Replying to{" "}
@@ -209,6 +214,7 @@ export function PostCard({ item, viewer, variant = "feed", threadLine = false }:
         </header>
         {replyContext}
         <ContentWarning warning={post.contentWarning}>
+          {event ? <div className="mt-3">{event}</div> : null}
           <PostBody body={post.body} className="mt-3 text-[19px] leading-7" />
           {photos}
           {post.link ? <LinkCard link={post.link} /> : null}
@@ -305,7 +311,8 @@ export function PostCard({ item, viewer, variant = "feed", threadLine = false }:
             </header>
             {replyContext}
             <ContentWarning warning={post.contentWarning}>
-              <PostBody body={post.body} className="mt-0.5 text-[15px] leading-[1.35]" />
+              {event}
+              <PostBody body={post.body} className={`text-[15px] leading-[1.35] ${event ? "mt-2" : "mt-0.5"}`} />
               {photos}
               {post.link ? <LinkCard link={post.link} /> : null}
               <QuoteCard quote={post.quote} />

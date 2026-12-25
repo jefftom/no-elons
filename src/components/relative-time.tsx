@@ -25,7 +25,7 @@ function subscribe(fn: () => void) {
 const never = () => () => {};
 
 /** The server doesn't know your time zone, so it renders UTC and the browser switches to your own clock. */
-const useIsLocal = () => useSyncExternalStore(never, () => true, () => false);
+export const useIsLocal = () => useSyncExternalStore(never, () => true, () => false);
 
 export function RelativeTime({ date, className = "" }: { date: Date; className?: string }) {
   const local = useIsLocal();

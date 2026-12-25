@@ -193,6 +193,8 @@ erDiagram
   lists ||--o{ list_members : has
   users }o--o{ clubs : "club_members / club_bans"
   clubs |o--o{ posts : "posted in"
+  posts ||--o| events : "is an event"
+  users }o--o{ events : "event_guests"
   posts ||--o{ post_media : has
   posts ||--o{ post_revisions : "edit history"
   posts ||--o{ post_hashtags : indexes
@@ -234,6 +236,7 @@ Conventions:
 | Photos grid | partial `posts (id DESC) WHERE media_count > 0 AND repost_of_id IS NULL AND live` |
 | Thread replies | `posts (reply_to_id, id)` |
 | A club's timeline, and clubs in Home | partial `posts (club_id, id DESC) WHERE it's a post, not a reply, and not taken out` |
+| A club's events, coming up and over | `events (club_id, over_at)` |
 | Hashtag pages | `post_hashtags (tag, post_id DESC)` |
 | Trends (24h window) | `post_hashtags (created_at)` |
 | "Do I follow X?" (home + fan-out) | unique `follows (follower_id, followee_id)` |
@@ -318,6 +321,27 @@ anyone. Only members can post or reply in it.
   your clubs to the mod (or else the member) who has been there longest, or closes them if nobody's left.
 - Moderators can take a whole club down. Its page and its name go, and its posts stay with the people who wrote them.
 
+### Events
+
+An event is a club post with a row in `events`: a title, a place and a time. The post's words are what it's about, and the
+post's page is the event's page. So replies, reports, blocks, reposts, taking it out of the club and deleting it all work
+without knowing it's an event. `createPost` and `editPost` take an `event`; the rest is `services/events.ts`.
+
+- **Times belong to a place.** The form sends what the clock on the wall will say, with an IANA time zone, and
+  `lib/events.ts` turns that into a moment (it knows about clocks changing). Everyone sees the event's own time, and the
+  browser adds yours if it's different. `over_at` is the end, or three hours after the start if there isn't one.
+- **Who's going is for the club's members.** It says where someone will be. Everyone sees how many. If someone blocked you,
+  you aren't shown that they're going. If you blocked them, you are, and it says so.
+- **The list looks after itself.** Leaving a club or being removed takes you off what's coming up in it, and blocking
+  someone takes each of you off the other's events. `event-rows.ts` has the pieces that run inside those transactions.
+- **Plans change, in public.** An event can be changed until it's over, not just for an hour like other posts, and every
+  version goes in its history. A change to the name, time or place tells everyone going, and so does cancelling. New news
+  replaces old news, so nobody has five of them. Cancelling is for good, and leaves the event up.
+- **Reminders without a worker.** Home shows what you're going to in the next 24 hours above the feed, worked out as the page
+  loads. "Add to calendar" is a file (`/p/[id]/calendar`) with an alarm in it, so your phone does the rest. A push or an email
+  needs the worker.
+- Lists of events run in the order they happen, a page at a time. They aren't feeds, so they don't go through `loadFeed`.
+
 ### Optional feeds (roadmap)
 
 The Charter allows *opt-in* feeds with published rules. Architecturally, a feed is just another skeleton generator:
@@ -338,6 +362,7 @@ matter the page size:
 4. usernames of reply-to authors (one query)
 5. the viewer's likes, reposts, and bookmarks for those ids (three small queries)
 6. the clubs the posts are in, and the viewer's role in each (two small queries, only when there are any)
+7. the events among those club posts, and whether the viewer is going (two more, on the same terms)
 
 It also decides **visibility state** (`ok | deleted | removed | unavailable`). Unavailable covers suspended authors and
 anyone in the viewer's block/mute set. Components render tombstones instead of content, and feeds drop non-`ok` items.
