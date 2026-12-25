@@ -78,6 +78,9 @@ export const users = pgTable(
     uniqueIndex("users_username_uq").on(t.username),
     uniqueIndex("users_email_uq").on(t.email),
     index("users_invite_idx").on(t.inviteId).where(sql`invite_id is not null`),
+    // The /media route checks whose picture or banner a blob is before serving it.
+    index("users_avatar_key_idx").on(t.avatarKey).where(sql`avatar_key is not null`),
+    index("users_banner_key_idx").on(t.bannerKey).where(sql`banner_key is not null`),
     index("users_username_trgm_idx").using("gin", t.username.op("gin_trgm_ops")),
     index("users_display_name_trgm_idx").using("gin", t.displayName.op("gin_trgm_ops")),
     check("users_username_lower", sql`username = lower(username)`),

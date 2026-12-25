@@ -1,0 +1,2 @@
+CREATE INDEX "users_avatar_key_idx" ON "users" USING btree ("avatar_key") WHERE avatar_key is not null;--> statement-breakpoint
+CREATE INDEX "users_banner_key_idx" ON "users" USING btree ("banner_key") WHERE banner_key is not null;

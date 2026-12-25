@@ -106,6 +106,15 @@ export function toUserSummary(u: Pick<UserRow, "id" | "username" | "displayName"
   };
 }
 
+/**
+ * For lists of people someone picked themselves. A suspended account has to
+ * stay on them, or it couldn't be taken off, but as nothing more than a username.
+ */
+export function toPickedSummary(u: Parameters<typeof toUserSummary>[0] & Pick<UserRow, "suspendedAt">): UserSummary {
+  const summary = toUserSummary(u);
+  return u.suspendedAt ? { ...summary, displayName: u.username, avatarUrl: null } : summary;
+}
+
 export function toLinkView(row: typeof linkPreviews.$inferSelect): LinkView | null {
   if (!row.title) return null;
   return {

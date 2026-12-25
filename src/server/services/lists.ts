@@ -4,7 +4,7 @@ import { firstError, listSchema } from "@/lib/validation";
 import { db } from "../db";
 import { listMembers, lists, users } from "../db/schema";
 import { AppError } from "../errors";
-import { toUserSummary, type UserSummary } from "../views";
+import { toPickedSummary, toUserSummary, type UserSummary } from "../views";
 import { isBlockedEitherWay } from "./relationships";
 
 export type ListView = {
@@ -108,5 +108,5 @@ export async function getListMembers(listId: string): Promise<Array<UserSummary 
     .innerJoin(users, eq(users.id, listMembers.userId))
     .where(eq(listMembers.listId, listId))
     .orderBy(users.username);
-  return rows.map((r) => ({ ...toUserSummary(r.user), bio: r.user.bio }));
+  return rows.map(({ user }) => ({ ...toPickedSummary(user), bio: user.suspendedAt ? "" : user.bio }));
 }

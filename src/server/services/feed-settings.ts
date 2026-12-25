@@ -16,7 +16,7 @@ import { charCount } from "@/lib/text";
 import { db } from "../db";
 import { feedSettings, follows, topicFollows, users } from "../db/schema";
 import { AppError } from "../errors";
-import { toUserSummary, type UserSummary } from "../views";
+import { toPickedSummary, type UserSummary } from "../views";
 
 export async function getFeedSettings(userId: string): Promise<FeedSettings> {
   const [[row], topics] = await Promise.all([
@@ -45,7 +45,7 @@ export async function limitedPeople(userId: string): Promise<LimitedUser[]> {
     .innerJoin(users, eq(users.id, follows.followeeId))
     .where(and(eq(follows.followerId, userId), ne(follows.amount, "all")))
     .orderBy(asc(users.username));
-  return rows.map((r) => ({ ...toUserSummary(r.user), amount: r.amount }));
+  return rows.map((r) => ({ ...toPickedSummary(r.user), amount: r.amount }));
 }
 
 export type FeedChoices = Omit<FeedSettings, "hiddenWords" | "topics"> & {

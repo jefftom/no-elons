@@ -1,16 +1,19 @@
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
+import { getViewer } from "@/server/auth/viewer";
 import { db } from "@/server/db";
+import { users } from "@/server/db/schema";
 import { isValidKey, storage } from "@/server/storage";
 
 /**
  * Serves locally-stored media. A key's bytes never change (a new upload always
  * gets a new UUID), but availability can: photos on posts that moderators
- * removed, or that belong to suspended accounts, stop being served. In
+ * removed, and everything a suspended account uploaded, stop being served. In
  * production a CDN fronts this, and moderation purges the removed keys there.
  */
 async function isVisible(key: string): Promise<boolean> {
   if (key.startsWith("l/")) return linkImageVisible(key);
-  if (!key.startsWith("p/")) return true; // avatars/banners: the profile itself handles suspension
+  if (isProfileImage(key)) return profileImageVisible(key);
+  if (!key.startsWith("p/")) return false;
   const [row] = await db.execute<{ ok: boolean }>(sql`
     select (p.deleted_at is null and p.removed_at is null and u.suspended_at is null) as ok
     from post_media m
@@ -21,6 +24,24 @@ async function isVisible(key: string): Promise<boolean> {
   `);
   return row?.ok === true;
 }
+
+/** Avatars are kept under a/, banners under b/. */
+const isProfileImage = (key: string) => key.startsWith("a/") || key.startsWith("b/");
+
+async function profileImageVisible(key: string): Promise<boolean> {
+  const column = key.startsWith("a/") ? users.avatarKey : users.bannerKey;
+  const [owner] = await db.select({ suspendedAt: users.suspendedAt }).from(users).where(eq(column, key)).limit(1);
+  return !!owner && !owner.suspendedAt;
+}
+
+/** Moderators judge an account by its picture too, so they can still see it after a suspension. */
+async function viewerModerates(): Promise<boolean> {
+  const viewer = await getViewer();
+  return viewer?.role === "moderator" || viewer?.role === "admin";
+}
+
+/** Not kept anywhere, so an image is back as soon as moderators put it back. */
+const notFound = () => new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
 
 /** Several posts can share a link card. Its image is up while one of them is, or while nobody has posted it yet. */
 async function linkImageVisible(key: string): Promise<boolean> {
@@ -37,13 +58,16 @@ async function linkImageVisible(key: string): Promise<boolean> {
 
 export async function GET(_req: Request, { params }: { params: Promise<{ key: string[] }> }) {
   const key = (await params).key.join("/");
-  if (!isValidKey(key) || !(await isVisible(key))) return new Response("Not found", { status: 404 });
+  if (!isValidKey(key)) return notFound();
+  const visible = await isVisible(key);
+  if (!visible && !(isProfileImage(key) && (await viewerModerates()))) return notFound();
   const data = await storage.get(key);
-  if (!data) return new Response("Not found", { status: 404 });
+  if (!data) return notFound();
   return new Response(new Uint8Array(data), {
     headers: {
       "Content-Type": "image/webp",
-      "Cache-Control": "public, max-age=86400",
+      // What only moderators can see mustn't end up in a cache that others share.
+      "Cache-Control": visible ? "public, max-age=86400" : "private, no-store",
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'",
     },

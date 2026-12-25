@@ -57,6 +57,13 @@
       "when": 1798186526715,
       "tag": "0007_feed_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798187243602,
+      "tag": "0008_profile_image_indexes",
+      "breakpoints": true
     }
   ]
 }
