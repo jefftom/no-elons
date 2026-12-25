@@ -12,8 +12,12 @@ const live = {
   PUBLIC_URL: "https://noelons.example",
   DATABASE_URL: "postgres://app:s3cret@db.internal:5432/noelons",
   SMTP_URL: "smtps://user:hunter2@smtp.example.com",
-  MEDIA_DIR: "/data/media",
+  S3_ENDPOINT: "https://s3.example.com",
+  S3_BUCKET: "photos",
+  S3_ACCESS_KEY_ID: "key",
+  S3_SECRET_ACCESS_KEY: "hush-hush",
 };
+const NO_BUCKET = { S3_ENDPOINT: "", S3_BUCKET: "", S3_ACCESS_KEY_ID: "", S3_SECRET_ACCESS_KEY: "" };
 
 describe("production settings", () => {
   it("accepts a proper setup, and a trial run on your own computer", () => {
@@ -29,6 +33,8 @@ describe("production settings", () => {
     ["an empty address", { PUBLIC_URL: "" }, /PUBLIC_URL is missing/],
     ["not an address", { PUBLIC_URL: "noelons.example" }, /isn't a web address/],
     ["an odd kind of address", { PUBLIC_URL: "ftp://noelons.example" }, /isn't a web address/],
+    ["half a bucket", { S3_SECRET_ACCESS_KEY: undefined }, /S3_SECRET_ACCESS_KEY is missing/],
+    ["a bucket's name in the wrong place", { S3_ENDPOINT: "https://s3.example.com/photos" }, /should stop after the host name/],
     ["an address with a slash", { PUBLIC_URL: "https://noelons.example/" }, /just https:\/\/noelons\.example,/],
     ["an unencrypted address", { PUBLIC_URL: "http://noelons.example" }, /has to start with https/],
     ["no database", { DATABASE_URL: undefined }, /DATABASE_URL is missing/],
@@ -47,15 +53,17 @@ describe("production settings", () => {
   });
 
   it("warns about what's missing without refusing", () => {
-    const { problems, warnings } = checkSettings({ ...live, SMTP_URL: undefined, MEDIA_DIR: undefined });
+    const { problems, warnings } = checkSettings({ ...live, ...NO_BUCKET, SMTP_URL: undefined });
     expect(problems).toEqual([]);
     expect(warnings).toHaveLength(2);
+    expect(checkSettings({ ...live, ...NO_BUCKET, MEDIA_DIR: "/data/media" }).warnings.join()).toMatch(/only on this server's disk/);
+    expect(checkSettings({ ...live, S3_ENDPOINT: "http://10.0.0.5:7070" }).warnings.join()).toMatch(/unencrypted/);
   });
 
   it("never prints a password", () => {
-    const { problems, warnings } = checkSettings({ PUBLIC_URL: "nope", DATABASE_URL: "mysql://app:s3cret@db", SMTP_URL: "http://user:hunter2@smtp" });
-    expect(problems).toHaveLength(3);
-    expect([...problems, ...warnings].join()).not.toMatch(/s3cret|hunter2/);
+    const { problems, warnings } = checkSettings({ PUBLIC_URL: "nope", DATABASE_URL: "mysql://app:s3cret@db", SMTP_URL: "http://user:hunter2@smtp", S3_ENDPOINT: "nope", S3_SECRET_ACCESS_KEY: "hush-hush" });
+    expect(problems).toHaveLength(5);
+    expect([...problems, ...warnings].join()).not.toMatch(/s3cret|hunter2|hush/);
   });
 
   it("knows which databases are on this computer", () => {

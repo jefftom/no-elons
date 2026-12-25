@@ -30,6 +30,7 @@ jobs:
       CI: "true"
       TEST_DATABASE_URL: postgres://noelons:noelons@localhost:5432/noelons_test
       DATABASE_URL: postgres://noelons:noelons@localhost:5432/noelons_test
+      TEST_S3_ENDPOINT: http://localhost:7070
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v4
@@ -40,6 +41,8 @@ jobs:
       - run: npm ci
       - name: Typecheck
         run: npm run typecheck
+      - name: Start a storage server to test with
+        run: docker compose --profile bucket up -d --wait bucket
       - name: Unit + integration tests
         run: npm test
       - name: Fresh migrate + seed (exercises the whole service layer)

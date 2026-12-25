@@ -24,8 +24,9 @@ import {
   posts,
   users,
 } from "../db/schema";
+import { discard, eraseLater, eraseNow } from "../erasure";
 import { AppError } from "../errors";
-import { deleteBlobs, storePostPhoto, type StoredPhoto } from "../media";
+import { storePostPhoto, type StoredPhoto } from "../media";
 import { clubForPosting } from "./clubs";
 import { mustConfirmEmail } from "./email-address";
 import { addEvent, changeEvent, eventRevision, parseEvent, sameEvent, tellGuests } from "./event-rows";
@@ -157,7 +158,7 @@ export async function createPost(
   try {
     for (const m of media) stored.push(await storePostPhoto(m.data));
   } catch (err) {
-    await deleteBlobs(stored.flatMap((s) => [s.storageKey, s.thumbKey]));
+    await discard(stored.flatMap((s) => [s.storageKey, s.thumbKey]));
     throw err;
   }
 
@@ -217,7 +218,7 @@ export async function createPost(
       }
     });
   } catch (err) {
-    await deleteBlobs(stored.flatMap((s) => [s.storageKey, s.thumbKey]));
+    await discard(stored.flatMap((s) => [s.storageKey, s.thumbKey]));
     throw err;
   }
   return postId;
@@ -310,7 +311,7 @@ export async function deletePost(viewerId: string, postId: string): Promise<void
     return;
   }
 
-  const blobKeys: string[] = [];
+  const files: string[] = [];
   await db.transaction(async (tx) => {
     // Tombstone: the row stays so replies keep their context, the content goes.
     // The `deleted_at IS NULL` guard makes concurrent deletes count once.
@@ -322,7 +323,8 @@ export async function deletePost(viewerId: string, postId: string): Promise<void
     if (!tombstoned) return;
 
     const media = await tx.delete(postMedia).where(eq(postMedia.postId, postId)).returning();
-    for (const m of media) blobKeys.push(m.storageKey, m.thumbKey);
+    for (const m of media) files.push(m.storageKey, m.thumbKey);
+    await eraseLater(tx, files);
     await clearTextIndex(tx, postId);
     await tx.delete(postRevisions).where(eq(postRevisions.postId, postId));
     await tx.delete(events).where(eq(events.postId, postId));
@@ -340,7 +342,7 @@ export async function deletePost(viewerId: string, postId: string): Promise<void
       await tx.update(posts).set({ quoteCount: sql`greatest(${posts.quoteCount} - 1, 0)` }).where(eq(posts.id, post.quoteOfId));
     }
   });
-  await deleteBlobs(blobKeys);
+  await eraseNow(files);
 }
 
 /** `at` lets importers and the seed script backdate activity; normal callers omit it. */

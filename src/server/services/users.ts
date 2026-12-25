@@ -4,8 +4,9 @@ import { firstError, passwordChangeSchema, profileSchema, signupSchema } from "@
 import { db, type Executor } from "../db";
 import { emailTokens, postMedia, posts, sessions, todayPosts, users } from "../db/schema";
 import { dummyPasswordHash, hashPassword, verifyPassword } from "../auth/password";
+import { discard, eraseLater, eraseNow } from "../erasure";
 import { AppError, isUniqueViolation } from "../errors";
-import { deleteBlobs, storeAvatar, storeBanner } from "../media";
+import { storeAvatar, storeBanner } from "../media";
 import { toProfileView, type ProfileView } from "../views";
 import { leaveAllClubs } from "./clubs";
 import { dropGuests } from "./event-rows";
@@ -94,27 +95,29 @@ export async function updateProfile(
 ): Promise<void> {
   const parsed = profileSchema.safeParse(input);
   if (!parsed.success) throw new AppError(firstError(parsed.error));
-  const current = await getUserById(userId);
-  if (!current) throw new AppError("Account not found.", "not_found");
 
   const patch: Partial<typeof users.$inferInsert> = { ...parsed.data };
-  const oldBlobs: Array<string | null> = [];
-  if (files.avatar) {
-    patch.avatarKey = await storeAvatar(files.avatar);
-    oldBlobs.push(current.avatarKey);
-  } else if (files.removeAvatar) {
-    patch.avatarKey = null;
-    oldBlobs.push(current.avatarKey);
+  const old: Array<string | null> = [];
+  try {
+    if (files.avatar) patch.avatarKey = await storeAvatar(files.avatar);
+    else if (files.removeAvatar) patch.avatarKey = null;
+    if (files.banner) patch.bannerKey = await storeBanner(files.banner);
+    else if (files.removeBanner) patch.bannerKey = null;
+
+    await db.transaction(async (tx) => {
+      // Read again under a lock: two saves at once would otherwise both replace the same picture, and one would never be erased.
+      const [was] = await tx.select({ avatarKey: users.avatarKey, bannerKey: users.bannerKey }).from(users).where(eq(users.id, userId)).for("no key update");
+      if (!was) throw new AppError("Account not found.", "not_found");
+      if (patch.avatarKey !== undefined) old.push(was.avatarKey);
+      if (patch.bannerKey !== undefined) old.push(was.bannerKey);
+      await tx.update(users).set(patch).where(eq(users.id, userId));
+      await eraseLater(tx, old);
+    });
+  } catch (err) {
+    await discard([patch.avatarKey, patch.bannerKey]);
+    throw err;
   }
-  if (files.banner) {
-    patch.bannerKey = await storeBanner(files.banner);
-    oldBlobs.push(current.bannerKey);
-  } else if (files.removeBanner) {
-    patch.bannerKey = null;
-    oldBlobs.push(current.bannerKey);
-  }
-  await db.update(users).set(patch).where(eq(users.id, userId));
-  await deleteBlobs(oldBlobs);
+  await eraseNow(old);
 }
 
 export async function setHideCounts(userId: string, hideCounts: boolean): Promise<void> {
@@ -149,14 +152,20 @@ export async function deleteAccount(userId: string, confirmUsername: string, pas
   if (confirmUsername.trim().toLowerCase() !== user.username) throw new AppError("Type your username exactly to confirm.");
   if (!(await verifyPassword(user.passwordHash, password))) throw new AppError("That password isn't right.", "forbidden");
 
-  const media = await db
-    .select({ a: postMedia.storageKey, b: postMedia.thumbKey })
-    .from(postMedia)
-    .innerJoin(posts, eq(posts.id, postMedia.postId))
-    .where(eq(posts.authorId, userId));
-  const today = await db.select({ key: todayPosts.photoKey }).from(todayPosts).where(eq(todayPosts.authorId, userId));
-
+  const files: Array<string | null> = [];
   await db.transaction(async (tx) => {
+    // Locked first, so nothing can be posted between listing the files and the rows going.
+    const [account] = await tx.select({ avatarKey: users.avatarKey, bannerKey: users.bannerKey }).from(users).where(eq(users.id, userId)).for("update");
+    if (!account) return;
+    const media = await tx
+      .select({ full: postMedia.storageKey, thumb: postMedia.thumbKey })
+      .from(postMedia)
+      .innerJoin(posts, eq(posts.id, postMedia.postId))
+      .where(eq(posts.authorId, userId));
+    const today = await tx.select({ key: todayPosts.photoKey }).from(todayPosts).where(eq(todayPosts.authorId, userId));
+    files.push(account.avatarKey, account.bannerKey, ...media.flatMap((m) => [m.full, m.thumb]), ...today.map((t) => t.key));
+    await eraseLater(tx, files);
+
     // Keep other people's counters honest before the cascade wipes the edges.
     await tx.execute(sql`
       update users set follower_count = greatest(follower_count - 1, 0)
@@ -200,5 +209,5 @@ export async function deleteAccount(userId: string, confirmUsername: string, pas
     await dropGuests(tx, sql`g.user_id = ${userId}`);
     await tx.delete(users).where(eq(users.id, userId));
   });
-  await deleteBlobs([user.avatarKey, user.bannerKey, ...media.flatMap((m) => [m.a, m.b]), ...today.map((t) => t.key)]);
+  await eraseNow(files);
 }

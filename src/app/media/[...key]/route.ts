@@ -6,10 +6,11 @@ import { photoExpiry } from "@/server/services/today";
 import { isValidKey, storage } from "@/server/storage";
 
 /**
- * Serves locally-stored media. A key's bytes never change (a new upload always
- * gets a new UUID), but availability can: photos on posts that moderators
- * removed, and everything a suspended account uploaded, stop being served. In
- * production a CDN fronts this, and moderation purges the removed keys there.
+ * The only way to a member's file. A key's bytes never change (a new upload
+ * always gets a new UUID), but availability can: photos on posts that moderators
+ * removed, and everything a suspended account uploaded, stop being served.
+ * That's why the bucket behind this must be private, and why a CDN has to get
+ * its copies from here.
  */
 async function isVisible(key: string): Promise<boolean> {
   if (key.startsWith("l/")) return linkImageVisible(key);
@@ -85,7 +86,13 @@ export async function GET(_req: Request, { params }: { params: Promise<{ key: st
   if (!isValidKey(key)) return notFound();
   const cache = await cacheRule(key);
   if (!cache) return notFound();
-  const data = await storage.get(key);
+  let data: Buffer | null;
+  try {
+    data = await storage.get(key);
+  } catch (err) {
+    console.error("[media] storage isn't working:", (err as Error).message);
+    return new Response("Try again in a moment", { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "10" } });
+  }
   if (!data) return notFound();
   return new Response(new Uint8Array(data), {
     headers: {

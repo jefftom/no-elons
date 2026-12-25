@@ -1,3 +1,4 @@
+import { sweepFiles } from "./erasure";
 import { sweepToday } from "./services/today";
 
 const EVERY_MS = 10 * 60_000;
@@ -10,11 +11,14 @@ const EVERY_MS = 10 * 60_000;
 export function startHousekeeping(): void {
   const once = globalThis as unknown as { __noelonsHousekeeping?: NodeJS.Timeout };
   if (once.__noelonsHousekeeping) return;
-  const run = () => {
-    sweepToday().catch((err) => {
+  const chore = (what: string, job: () => Promise<unknown>) =>
+    job().catch((err) => {
       const cause = (err as Error).cause ?? err; // Drizzle's own message is only the query.
-      console.error("[housekeeping] couldn't erase what has expired in Today; trying again in ten minutes:", (cause as Error).message);
+      console.error(`[housekeeping] couldn't ${what}; trying again in ten minutes:`, (cause as Error).message);
     });
+  const run = () => {
+    void chore("erase what has expired in Today", sweepToday);
+    void chore("erase files that are no longer used", sweepFiles);
   };
   run();
   once.__noelonsHousekeeping = setInterval(run, EVERY_MS).unref();

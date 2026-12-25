@@ -25,6 +25,8 @@ Start with `docs/ARCHITECTURE.md` (system design) and `docs/PRODUCT.md` (what we
   `refresh()`. Return `ActionResult` via `guarded()` so `AppError` messages reach the UI.
 - Never `fetch()` an address a member supplied. Use `safeFetch` in `src/server/safe-fetch.ts`, which keeps requests off
   our own network.
+- Never call `storage.delete` from a service that lets go of a file. `eraseLater(tx, keys)` in the transaction, then `eraseNow(keys)`
+  (`src/server/erasure.ts`), so it's still erased if storage is down. Files are only ever shown through `/media`.
 - User text is rendered via `PostBody` (tokenizer → React nodes). Never `dangerouslySetInnerHTML`.
 
 ## Product rules that are also code rules

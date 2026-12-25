@@ -17,6 +17,27 @@ services:
       timeout: 3s
       retries: 10
 
+  # Only for tests: a storage server like the ones photos are kept on in production.
+  # Everything in it is gone when it stops.
+  bucket:
+    image: versity/versitygw:v1.12.0
+    profiles: ["bucket"]
+    environment:
+      ROOT_ACCESS_KEY: test-key
+      ROOT_SECRET_KEY: test-secret
+      VGW_BACKEND: posix
+      VGW_BACKEND_ARG: /data
+      VGW_HEALTH: /health
+    ports:
+      - "7070:7070"
+    tmpfs:
+      - /data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:7070/health"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
   app:
     build: .
     profiles: ["full"]

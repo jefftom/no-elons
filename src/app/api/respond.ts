@@ -6,6 +6,7 @@ const STATUS: Record<AppError["code"], number> = {
   not_found: 404,
   conflict: 409,
   rate_limited: 429,
+  unavailable: 503,
 };
 
 /** Answers depend on who's asking, so nothing in between may keep a copy. */
