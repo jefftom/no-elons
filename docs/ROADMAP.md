@@ -71,7 +71,8 @@ Asked for on 2026-12-24: a more even mix of Twitter, Instagram, Facebook and Tik
 | Today for people you pick, and keeping your own when they go (a private archive, off unless you ask) | Instagram | M | An audience on each post would share the first part |
 | Durable storage (✅ the code, 2026-12-25; listed below) | — | L | Hosting |
 | Short video: up to a minute, one per post, with captions (✅ 2026-12-25). It turned out not to need the worker ([ADR 10](adr/0010-videos-while-you-write.md)) | TikTok | L | Storage, once real people post them |
-| Watch: videos full screen, swipe, newest first, and it ends | TikTok | M | — |
+| Watch: videos full screen, swipe, newest first, and it ends (✅ 2026-12-25) | TikTok | M | — |
+| Try Watch on real iPhones and Android phones. It's only been tested in Chromium, and iPhones have their own rules about sound | TikTok | S | A staging site |
 | Videos in Today | Instagram | S | — |
 
 ## Next (2-8 weeks)

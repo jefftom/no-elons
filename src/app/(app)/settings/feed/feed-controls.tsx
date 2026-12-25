@@ -206,7 +206,7 @@ export function FeedControls({ settings, people, clubs, suggestions }: Props) {
             ))}
           </div>
         </Section>
-        <Section title="Hidden words" description="Posts that mention any of these stay out of Home. One word or phrase per line. They still show up in search and on people’s profiles.">
+        <Section title="Hidden words" description="Posts that mention any of these stay out of Home, and out of Following in Watch. One word or phrase per line. They still show up in search and on people’s profiles.">
           <textarea value={words} onChange={(e) => setWords(e.target.value)} rows={4} dir="auto" placeholder={"spoilers\nseason finale"} aria-label="Hidden words" className="input resize-y" />
         </Section>
         <div className="sticky bottom-[calc(57px+env(safe-area-inset-bottom))] z-10 border-b border-line bg-bg/90 px-4 py-3 backdrop-blur-xl sm:bottom-0">

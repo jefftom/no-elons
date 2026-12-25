@@ -63,6 +63,7 @@ export function PhotoFeed({ page, source, viewer, basePath, params, hasCursor, e
       basePath={basePath}
       params={params}
       hasCursor={hasCursor}
+      noun={source.feed === "videos" ? "videos" : "photos"}
     />
   );
 }

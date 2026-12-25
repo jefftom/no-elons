@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bell, Compass, Home, Images, User, LogIn } from "lucide-react";
+import { Bell, Clapperboard, Compass, Home, Images, User, LogIn } from "lucide-react";
 import type { ViewerInfo } from "../types";
 import { Avatar } from "../avatar";
 import { LogoMark } from "../logo";
@@ -41,6 +41,7 @@ export function MobileNav({ viewer, unread }: { viewer: ViewerInfo | null; unrea
         <NavLink variant="bottom" href="/" exact icon={<Home size={24} />} label="Home" />
         <NavLink variant="bottom" href="/explore" icon={<Compass size={24} />} label="Explore" />
         <NavLink variant="bottom" href="/photos" icon={<Images size={24} />} label="Photos" />
+        <NavLink variant="bottom" href="/watch" icon={<Clapperboard size={24} />} label="Watch" />
         {viewer ? (
           <>
             <NavLink

@@ -11,8 +11,9 @@ The best of old-school Twitter and early Instagram — a chronological timeline,
 ## What it is
 
 - **Chronological, always.** Home is the people you follow, newest first. No "For You", no paid reach.
-- **Photos + posts.** Every profile has a Grid tab; there's a global Photos grid; posts take up to 4 photos with alt text.
-- **Short videos.** Up to a minute, with captions. Nothing plays until you press play, and where it was filmed is taken out.
+- **Photos + posts.** Every profile has a Photos tab; there's a global Photos grid; posts take up to 4 photos with alt text.
+- **Short videos.** Up to a minute, with captions. In a post they wait until you press play, and where it was filmed is taken out.
+- **Watch.** The same videos full screen, from the people you follow, newest first. Each plays once, you decide when to move on, and it ends when you've seen what's new.
 - **Links look good and stay private.** Posts show a preview card, fetched by the server so linked sites never see who's reading.
 - **Old-school Twitter energy.** Replies & self-threads, reposts & quotes, hashtags & trends, Lists, the public "Everyone" timeline, pinned posts, RSS.
 - **Clubs.** A page, members, a timeline and mods for each thing you're into. Anyone can read one, and you choose which reach your Home.

@@ -6,7 +6,7 @@ import { gridEntry } from "./feed-entry";
 import { FeedEnd, useInfinite, type Entry } from "./infinite";
 import { PHOTO_GRID, PhotoTile } from "./photo-grid";
 
-/** The photo grid, scrolling as far back as there are photos. */
+/** A grid of photos or videos, scrolling as far back as there are any. */
 export function InfiniteGrid({
   head,
   headCursor,
@@ -16,6 +16,7 @@ export function InfiniteGrid({
   basePath,
   params,
   hasCursor,
+  noun,
 }: {
   head: Entry[];
   headCursor: string | null;
@@ -25,6 +26,7 @@ export function InfiniteGrid({
   basePath: string;
   params?: Record<string, string>;
   hasCursor: boolean;
+  noun: "photos" | "videos";
 }) {
   const toEntries = useCallback(
     (json: unknown) => (json as { posts: PostView[] }).posts.map((post) => gridEntry(post, <PhotoTile post={post} hideCounts={hideCounts} />)),
@@ -38,7 +40,7 @@ export function InfiniteGrid({
           <Fragment key={e.key}>{e.node}</Fragment>
         ))}
       </div>
-      <FeedEnd cursor={cursor} status={status} loadMore={loadMore} basePath={basePath} params={params} hasCursor={hasCursor} noun="photos" />
+      <FeedEnd cursor={cursor} status={status} loadMore={loadMore} basePath={basePath} params={params} hasCursor={hasCursor} noun={noun} />
     </>
   );
 }

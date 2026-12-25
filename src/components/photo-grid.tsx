@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Heart, Layers, MessageCircle } from "lucide-react";
+import { Heart, Layers, MessageCircle, Play } from "lucide-react";
+import { clock } from "@/lib/captions";
 import { compactNumber } from "@/lib/time";
 import type { PostView } from "@/server/views";
 
@@ -16,15 +17,15 @@ export function PhotoGrid({ posts, hideCounts = false }: { posts: PostView[]; hi
   );
 }
 
-/** One square. Hover shows counts (unless the viewer hides them). */
+/** One square. Hover shows counts (unless the viewer hides them). A video opens full screen, with that person's others after it. */
 export function PhotoTile({ post: p, hideCounts }: { post: PostView; hideCounts: boolean }) {
   const cover = p.media[0];
   return (
     <Link
-      href={`/p/${p.id}`}
+      href={cover.video ? `/watch/by/${p.author.username}?from=${p.id}` : `/p/${p.id}`}
       className="group relative block aspect-square overflow-hidden"
       style={{ backgroundColor: cover.color }}
-      aria-label={cover.alt || `Photo by @${p.author.username}`}
+      aria-label={cover.video ? `Video, ${clock(cover.video.ms)}: ${cover.alt || `by @${p.author.username}`}` : cover.alt || `Photo by @${p.author.username}`}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
@@ -37,6 +38,11 @@ export function PhotoTile({ post: p, hideCounts }: { post: PostView; hideCounts:
       {p.contentWarning ? (
         <span className="absolute inset-0 grid place-items-center p-2 text-center text-xs font-bold text-white drop-shadow">
           CW: {p.contentWarning}
+        </span>
+      ) : null}
+      {cover.video ? (
+        <span className="absolute bottom-1.5 left-1.5 flex items-center gap-1 rounded-md bg-black/70 px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-white">
+          <Play size={10} fill="currentColor" aria-hidden /> {clock(cover.video.ms)}
         </span>
       ) : null}
       {p.media.length > 1 ? (

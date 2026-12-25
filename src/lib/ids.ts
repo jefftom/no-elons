@@ -32,3 +32,9 @@ export function isUuid(value: unknown): value is string {
 export function parseCursor(value: unknown): string | null {
   return isUuid(value) ? value.toLowerCase() : null;
 }
+
+/** The cursor for a page that starts with this post instead of the one after it. */
+export function startingAt(id: string): string {
+  const next = (BigInt(`0x${id.replace(/-/g, "")}`) + 1n).toString(16).padStart(32, "0");
+  return next.length > 32 ? id : next.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
+}

@@ -237,6 +237,7 @@ Conventions:
 | Profile and home skeletons | `posts (author_id, id DESC)` |
 | Everyone (public timeline) | partial `posts (id DESC) WHERE live` |
 | Photos grid | partial `posts (id DESC) WHERE media_count > 0 AND repost_of_id IS NULL AND live` |
+| Watch | partial `posts (id DESC) WHERE has_video AND repost_of_id IS NULL AND live` |
 | Thread replies | `posts (reply_to_id, id)` |
 | A club's timeline, and clubs in Home | partial `posts (club_id, id DESC) WHERE it's a post, not a reply, and not taken out` |
 | A club's events, coming up and over | `events (club_id, over_at)` |
@@ -369,6 +370,23 @@ not in `posts`, so nothing meant to vanish can turn up in a feed, search, a hash
   and why, for as long as it would have been up.
 - Someone can have 20 up at once. Adding one locks their row, so two at the same moment can't both be the twentieth.
 
+### Watch
+
+Videos full screen, one after another (`/watch`, `/watch/everyone`, and `/watch/by/[username]` from a profile's Videos tab).
+The feeds are `watchFeed` and `profileVideos`: newest first, no reposts, nothing from inside clubs except on the author's
+own profile, and in Following, nothing that mentions a word you've hidden from Home.
+
+- **It ends.** What's new to you comes first, then a page that says you're all caught up. Older ones load only if you ask.
+  Each video plays once, and nothing moves on until you do.
+- **We don't know what you watched.** The ones you've seen, and where the end was last time, are kept in your browser
+  (`components/watch/memory.ts`). `lib/watch.ts` works out from them what's new. There's no view count, so there's
+  nothing to rank by.
+- **Sound starts off** and stays how you left it until you close the tab. Three `<video>` elements are reused for however
+  many videos there are, because iPhones allow sound for each player that was touched and not for the whole page. If a
+  browser refuses anyway, the video plays without it and offers the button again.
+- **It keeps still for people who asked for that.** With reduced motion or data saving on, a video waits for its play button. One
+  with a content warning isn't even loaded until you choose to see it.
+
 ### Optional feeds (roadmap)
 
 The Charter allows *opt-in* feeds with published rules. Architecturally, a feed is just another skeleton generator:
@@ -445,7 +463,7 @@ One per post, up to a minute, instead of photos. See [ADR 10](adr/0010-videos-wh
   `claimVideo` moves it to `post_media` in the transaction that makes the post. `storage_key` and `thumb_key` are its cover,
   so whatever shows a photo can show a video. `posts.has_video` lets feeds tell them apart. The photo grids leave videos out.
 - **Playing.** `/media` streams it from storage and answers `Range`, without which Safari won't play it. Nothing plays until
-  someone presses play. One plays at a time, and it stops when it's scrolled away.
+  someone presses play, except in Watch (§5). One plays at a time, and it stops when it's scrolled away.
 - **Captions** are lines with times in `post_media.captions`, typed in the composer or read from an `.srt` or `.vtt`. The page
   turns them into a track for the player. Hidden words are looked for in them too.
 

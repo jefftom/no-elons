@@ -148,20 +148,26 @@ export default async function ProfileLayout({ children, params }: Props) {
               )}
             </p>
           </div>
+        ) : relationship.muting ? (
+          <div className="mt-6 border-t border-line px-8 py-14 text-center">
+            <h3 className="font-display text-2xl font-extrabold">You muted @{profile.username}</h3>
+            <p className="mx-auto mt-2 max-w-sm text-muted">Their posts are hidden from you everywhere, and they can&apos;t tell. Unmute them from the ••• menu to see them again.</p>
+          </div>
         ) : (
           <div className="mt-3 border-b border-line">
             <Tabs
               tabs={[
                 { href: base, label: "Posts", exact: true },
                 { href: `${base}/replies`, label: "Replies" },
-                { href: `${base}/grid`, label: "Grid" },
+                { href: `${base}/grid`, label: "Photos" },
+                { href: `${base}/videos`, label: "Videos" },
                 ...(isSelf ? [{ href: `${base}/likes`, label: "Likes" }] : []),
               ]}
             />
           </div>
         )}
       </div>
-      {hiddenContent ? null : children}
+      {hiddenContent || relationship.muting ? null : children}
     </>
   );
 }

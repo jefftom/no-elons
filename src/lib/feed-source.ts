@@ -21,7 +21,14 @@ export type FeedSource =
   | { feed: "list"; list: string }
   | { feed: "club"; club: string };
 
-export type GridSource = { feed: "photos" } | { feed: "photos-following" } | { feed: "grid"; user: string };
+/** Feeds of photos or videos, drawn as a grid or full screen. */
+export type GridSource =
+  | { feed: "photos" }
+  | { feed: "photos-following" }
+  | { feed: "grid"; user: string }
+  | { feed: "videos"; user: string }
+  | { feed: "watch" }
+  | { feed: "watch-following" };
 
 export type AnySource = FeedSource | GridSource;
 
@@ -43,10 +50,13 @@ export function parseFeedSource(params: URLSearchParams): AnySource | null {
     case "bookmarks":
     case "photos":
     case "photos-following":
+    case "watch":
+    case "watch-following":
       return { feed };
     case "profile":
     case "replies":
-    case "grid": {
+    case "grid":
+    case "videos": {
       const user = params.get("user") ?? "";
       return USERNAME_RE.test(user) ? { feed, user } : null;
     }
@@ -71,8 +81,10 @@ export function parseFeedSource(params: URLSearchParams): AnySource | null {
   }
 }
 
+const GRIDS: ReadonlySet<string> = new Set<GridSource["feed"]>(["photos", "photos-following", "grid", "videos", "watch", "watch-following"]);
+
 export function isGridSource(source: AnySource): source is GridSource {
-  return source.feed === "photos" || source.feed === "photos-following" || source.feed === "grid";
+  return GRIDS.has(source.feed);
 }
 
 export function isLiveSource(source: AnySource): source is LiveSource {

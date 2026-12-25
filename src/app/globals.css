@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* Bigger than a phone, whichever way up the phone is. Tailwind can't make `not-roomy` from two conditions, hence the second one. */
+@custom-variant roomy (@media (min-width: 40rem) and (min-height: 32rem));
+@custom-variant phone (@media not all and (min-width: 40rem) and (min-height: 32rem));
+
 /*
  * NoElons design tokens. Warm paper + ink, with a "signal coral" accent.
  * Everything is a CSS variable so dark mode is just a different set of values.
@@ -166,6 +170,26 @@
 
 .no-scrollbar {
   scrollbar-width: none;
+}
+
+/* Watch: how far through a video you are. A thin line with a wide place to press. */
+.watch-progress {
+  appearance: none;
+  background: linear-gradient(to right, #fff var(--done), rgb(255 255 255 / 0.35) var(--done)) center / 100% 3px no-repeat;
+}
+.watch-progress::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+}
+.watch-progress::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
 }
 
 /* Photo viewer: hold the page still behind it, and grow the photo out of the timeline. */
