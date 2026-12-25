@@ -43,7 +43,7 @@ miss it.
 | A feed of only photos from people you follow | ✅ Photos → Following |
 | Hiding like counts | ✅ "Calm mode" hides counts everywhere, for you |
 | Filters | ⏳ Roadmap: a few tasteful presets, applied server-side so originals are untouched |
-| Stories | ⏳ Roadmap as "Today": 24-hour posts with no view counts and no streaks |
+| Stories | ✅ "Today": a photo or a few words, gone after 24 hours. No view counts, no streaks, and nothing plays by itself. ⏳ Close friends, and replies once there are DMs |
 
 ### From Facebook, before the News Feed took over (≈2006–2012)
 
@@ -71,7 +71,7 @@ Today NoElons is mostly old Twitter with a good Instagram grid. To even it out, 
 
 1. ✅ **Your feed, your rules.** A photos-only Home feels like Instagram, a text-only one like Twitter. Members pick.
 2. ✅ **Clubs** (Facebook), and **events** in them. Built on what's here already: lists, timelines and moderation.
-3. **"Today"** (Instagram): posts that disappear after 24 hours.
+3. ✅ **"Today"** (Instagram): photos and words that are gone after 24 hours.
 4. **File storage and a background worker.** Not visible to members, but video needs both, and so do reminders by push or email.
 5. **Short video and Watch** (TikTok).
 
@@ -137,6 +137,7 @@ people left their old platform.
 - Lists
 - Clubs: join, post, choose whether they reach your Home, and run your own with mods, rules and a public log
 - Events in clubs: a time, a place, who's going, changes and cancellations that reach everyone, and a calendar file
+- Today: a photo or a few words for 24 hours, in a row on Home and on your profile, for signed-in members only
 - Reports, moderator queue, suspensions, public transparency log, the Charter
 - A Home you control: clubs, topics, kinds of post, hidden words, and how much of each person
 - Calm mode, JSON export, RSS, account deletion

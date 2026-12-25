@@ -16,6 +16,7 @@ The best of old-school Twitter and early Instagram — a chronological timeline,
 - **Old-school Twitter energy.** Replies & self-threads, reposts & quotes, hashtags & trends, Lists, the public "Everyone" timeline, pinned posts, RSS.
 - **Clubs.** A page, members, a timeline and mods for each thing you're into. Anyone can read one, and you choose which reach your Home.
 - **Events in clubs.** A time, a place and who's going. Everyone going hears about it if plans change.
+- **Today.** A photo or a few words, gone after 24 hours. Nobody is told who looked, nothing plays by itself, and it ends.
 - **Receipts.** Edits keep a public history. Every moderation action is published in a **transparency log**.
 - **Nice to read.** Scroll as far as you like and Back keeps your place, new posts wait until you ask, and Home tells you when you're all caught up. Press `?` for keyboard shortcuts.
 - **Calm by design.** Private likes, optional hidden counts ("Calm mode"), grouped notifications.
@@ -37,7 +38,7 @@ docker compose up -d db          # Postgres on :5432 (user/pass/db: noelons)
 cp .env.example .env
 npm install
 npm run db:migrate
-npm run db:seed                  # demo people, photos, threads, clubs, events, lists, moderation history
+npm run db:seed                  # demo people, photos, threads, clubs, events, a day of Today, moderation history
 npm run dev                      # http://localhost:3000
 ```
 
@@ -158,7 +159,7 @@ docs/               product brief, architecture, ADRs
 | `SMTP_URL` | | Outgoing email, e.g. `smtps://user:password@smtp.example.com`. Any provider works. Without it, development prints emails in the terminal. Production can't reset passwords, and doesn't ask members to confirm their address. Production also needs `PUBLIC_URL`. |
 | `EMAIL_FROM` | `NoElons <no-reply@your-domain>` | Who emails come from. Your provider must allow this address. |
 | `MEDIA_DIR` | `./.data/media` | Where the local storage driver writes images |
-| `MEDIA_PUBLIC_BASE_URL` | `/media` | Point at your CDN/bucket in production |
+| `MEDIA_PUBLIC_BASE_URL` | `/media` | Point at your CDN/bucket in production. Photos in Today still come through the app, so keep `t/` out of anything public |
 | `DATABASE_POOL_MAX` | `10` | Connections per app instance |
 | `TRUST_PROXY_HOPS` | `1` | How many proxies (LB/CDN) sit in front of the app; used to read the real client IP for rate limits |
 | `SEED_PASSWORD` | `noelons-demo` | Password for seeded accounts |

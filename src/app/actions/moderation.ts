@@ -12,9 +12,11 @@ import {
   dismissReport,
   removeClub,
   removePost,
+  removeToday,
   reportContent,
   restoreClub,
   restorePost,
+  restoreToday,
   suspendUser,
   unsuspendUser,
 } from "@/server/services/moderation";
@@ -30,9 +32,10 @@ export async function reportAction(_prev: ActionResult, fd: FormData): Promise<A
     const postId = str(fd, "postId");
     const userId = str(fd, "userId");
     const clubId = str(fd, "clubId");
+    const todayId = str(fd, "todayId");
     const { urgent } = await reportContent(
       viewer.id,
-      { postId: isUuid(postId) ? postId : null, userId: isUuid(userId) ? userId : null, clubId: isUuid(clubId) ? clubId : null },
+      { postId: isUuid(postId) ? postId : null, userId: isUuid(userId) ? userId : null, clubId: isUuid(clubId) ? clubId : null, todayId: isUuid(todayId) ? todayId : null },
       { rule: str(fd, "rule"), details: str(fd, "details") },
     );
     if (urgent && canSendEmail()) after(() => alertModerators().catch((err) => console.error("[urgent report]", (err as Error).message)));
@@ -59,6 +62,22 @@ export async function modRestorePostAction(_prev: ActionResult, fd: FormData): P
   return guarded(async () => {
     const mod = await requireModerator();
     await restorePost(mod.id, id(fd, "postId"), str(fd, "note"));
+    refresh();
+  });
+}
+
+export async function modRemoveTodayAction(_prev: ActionResult, fd: FormData): Promise<ActionResult> {
+  return guarded(async () => {
+    const mod = await requireModerator();
+    await removeToday(mod.id, id(fd, "todayId"), str(fd, "rule"), str(fd, "note"));
+    refresh();
+  });
+}
+
+export async function modRestoreTodayAction(_prev: ActionResult, fd: FormData): Promise<ActionResult> {
+  return guarded(async () => {
+    const mod = await requireModerator();
+    await restoreToday(mod.id, id(fd, "todayId"), str(fd, "note"));
     refresh();
   });
 }

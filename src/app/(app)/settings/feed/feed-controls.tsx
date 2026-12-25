@@ -10,12 +10,13 @@ import { FormMessage } from "@/components/submit-button";
 import { AMOUNT_LABEL, AMOUNTS, describeFeed, isPlainFeed, KINDS, parseHiddenWords, type Amount, type FeedSettings } from "@/lib/feed-settings";
 import type { UserSummary } from "@/server/views";
 
-type Switch = "reposts" | "replies" | (typeof KINDS)[number];
+type Switch = "today" | "reposts" | "replies" | (typeof KINDS)[number];
 
 const SWITCHES: { title: string; items: { key: Switch; label: string; hint: string }[] }[] = [
   {
     title: "From people you follow",
     items: [
+      { key: "today", label: "Today", hint: "A row at the top for photos and words that are gone after 24 hours." },
       { key: "reposts", label: "Reposts", hint: "Posts they share from someone else." },
       { key: "replies", label: "Replies", hint: "Only ever their replies to you or to people you follow." },
     ],
@@ -265,7 +266,7 @@ export function FeedControls({ settings, people, clubs, suggestions }: Props) {
             onClick={() => {
               if (!window.confirm("Go back to the plain Home? This clears your topics, hidden words and every choice on this page, and keeps your clubs’ posts out of Home.")) return;
               run("rules", resetFeedAction, () => {
-                setSwitches({ reposts: true, replies: true, text: true, photos: true, links: true });
+                setSwitches({ today: true, reposts: true, replies: true, text: true, photos: true, links: true });
                 setWords("");
               });
             }}
@@ -278,6 +279,6 @@ export function FeedControls({ settings, people, clubs, suggestions }: Props) {
   );
 }
 
-function pick({ reposts, replies, text, photos, links }: Record<Switch, boolean>) {
-  return { reposts, replies, text, photos, links };
+function pick({ today, reposts, replies, text, photos, links }: Record<Switch, boolean>) {
+  return { today, reposts, replies, text, photos, links };
 }

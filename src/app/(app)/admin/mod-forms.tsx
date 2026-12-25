@@ -5,8 +5,10 @@ import {
   modDismissAction,
   modRemoveClubAction,
   modRemovePostAction,
+  modRemoveTodayAction,
   modRestoreClubAction,
   modRestorePostAction,
+  modRestoreTodayAction,
   modSuspendAction,
   modUnsuspendAction,
 } from "@/app/actions/moderation";
@@ -53,6 +55,35 @@ export function RestorePostForm({ postId }: { postId: string }) {
       <FormMessage state={state} />
       <SubmitButton pendingText="Restoring…" className="btn-outline">
         Restore post
+      </SubmitButton>
+    </form>
+  );
+}
+
+export function RemoveTodayForm({ todayId, defaultRule }: { todayId: string; defaultRule?: string }) {
+  const [state, action] = useActionState(modRemoveTodayAction, { ok: true });
+  return (
+    <form action={action} className="flex flex-col gap-2">
+      <input type="hidden" name="todayId" value={todayId} />
+      <RuleSelect defaultRule={defaultRule} />
+      <NoteInput />
+      <FormMessage state={state} />
+      <SubmitButton pendingText="Removing…" className="btn-danger">
+        Remove from Today
+      </SubmitButton>
+    </form>
+  );
+}
+
+export function RestoreTodayForm({ todayId }: { todayId: string }) {
+  const [state, action] = useActionState(modRestoreTodayAction, { ok: true });
+  return (
+    <form action={action} className="flex flex-col gap-2">
+      <input type="hidden" name="todayId" value={todayId} />
+      <NoteInput />
+      <FormMessage state={state} />
+      <SubmitButton pendingText="Restoring…" className="btn-outline">
+        Put it back
       </SubmitButton>
     </form>
   );

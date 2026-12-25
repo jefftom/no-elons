@@ -73,6 +73,21 @@ export async function storePostPhoto(input: Buffer): Promise<StoredPhoto> {
   return { storageKey, thumbKey, width: full.info.width, height: full.info.height, color: toHex(dominant) };
 }
 
+export type StoredTodayPhoto = { key: string; width: number; height: number; color: string };
+
+/** One size is enough: it's only ever shown filling a screen. */
+export async function storeTodayPhoto(input: Buffer): Promise<StoredTodayPhoto> {
+  const image = await decode(input);
+  const { data, info } = await image
+    .resize({ width: 1440, height: 1920, fit: "inside", withoutEnlargement: true })
+    .webp({ quality: 80 })
+    .toBuffer({ resolveWithObject: true });
+  const { dominant } = await sharp(data).stats();
+  const key = `${datedPrefix("t")}/${uuidv7()}.webp`;
+  await storage.put(key, data, "image/webp");
+  return { key, width: info.width, height: info.height, color: toHex(dominant) };
+}
+
 export type StoredLinkImage = { key: string; width: number; height: number; color: string };
 
 /**

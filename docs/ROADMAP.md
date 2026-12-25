@@ -67,7 +67,8 @@ Asked for on 2026-12-24: a more even mix of Twitter, Instagram, Facebook and Tik
 | Event reminders by push or email, and finding events in search (only what they're about is searched now, not their name or place) | Facebook | S | Worker for the reminders |
 | Telling people when a club takes their post out or removes them, or an event they were going to is taken down. Today it only shows on the post and the club's page | Facebook | S | A notification that doesn't name who did it |
 | Private clubs. The first thing here that not everyone can read, so every feed, search, link preview and export needs a check | Facebook | L | — |
-| "Today": 24-hour posts, with no view counts | Instagram | M | — |
+| "Today": a photo or a few words for 24 hours, with no view counts (✅ 2026-12-25) | Instagram | M | — |
+| Today for people you pick, and keeping your own when they go (a private archive, off unless you ask) | Instagram | M | An audience on each post would share the first part |
 | Durable storage and the minimal worker (both listed below) | — | L | Hosting |
 | Short video, and Watch: full screen, swipe, newest first, and it ends | TikTok | L | Storage, worker |
 

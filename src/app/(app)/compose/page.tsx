@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { Hourglass } from "lucide-react";
 import { Composer } from "@/components/composer";
 import { PageHeader } from "@/components/page-header";
 import { QuoteCard } from "@/components/post-card";
@@ -22,7 +24,18 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <PageHeader title={quoted ? "Quote post" : replyTo ? "Reply" : "New post"} subtitle={club ? <>In <bdi>{club.name}</bdi></> : null} back />
+      <PageHeader
+        title={quoted ? "Quote post" : replyTo ? "Reply" : "New post"}
+        subtitle={club ? <>In <bdi>{club.name}</bdi></> : null}
+        back
+        right={
+          quoted || replyTo || club ? null : (
+            <Link href="/compose/today" className="btn-outline shrink-0" title="Share something that's gone in 24 hours">
+              <Hourglass size={15} /> Add to Today
+            </Link>
+          )
+        }
+      />
       {replyTo && replyTo.state === "ok" ? (
         <p className="px-4 pt-3 text-sm text-muted">
           Replying to <span className="font-semibold text-accent">@{replyTo.author.username}</span>

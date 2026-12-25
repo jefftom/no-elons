@@ -8,7 +8,7 @@ export type NotificationType = (typeof notifications.$inferInsert)["type"];
 
 export async function notify(
   tx: Executor,
-  n: { recipientId: string; actorId: string; type: NotificationType; postId?: string | null; at?: Date },
+  n: { recipientId: string; actorId: string; type: NotificationType; postId?: string | null; todayId?: string; at?: Date },
 ): Promise<void> {
   if (n.recipientId === n.actorId) return;
   // Respect the recipient's blocks and mutes: they shouldn't hear from people they've shut out.
@@ -28,6 +28,7 @@ export async function notify(
     actorId: n.actorId,
     type: n.type,
     postId: n.postId ?? null,
+    todayId: n.todayId ?? null,
     createdAt: at,
   });
 }
@@ -48,7 +49,7 @@ export async function notifyAll(tx: Executor, n: { recipientIds: string[]; actor
 /** Undo a notification when its cause is undone (unlike, un-repost). */
 export async function unnotify(
   tx: Executor,
-  n: { recipientId: string; actorId: string; type: NotificationType; postId: string },
+  n: { recipientId: string; actorId: string; type: NotificationType } & ({ postId: string } | { todayId: string }),
 ): Promise<void> {
   await tx
     .delete(notifications)
@@ -57,7 +58,7 @@ export async function unnotify(
         eq(notifications.recipientId, n.recipientId),
         eq(notifications.actorId, n.actorId),
         eq(notifications.type, n.type),
-        eq(notifications.postId, n.postId),
+        "todayId" in n ? eq(notifications.todayId, n.todayId) : eq(notifications.postId, n.postId),
       ),
     );
 }

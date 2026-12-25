@@ -195,6 +195,8 @@ erDiagram
   clubs |o--o{ posts : "posted in"
   posts ||--o| events : "is an event"
   users }o--o{ events : "event_guests"
+  users ||--o{ today_posts : "shares for a day"
+  users }o--o{ today_posts : "today_likes"
   posts ||--o{ post_media : has
   posts ||--o{ post_revisions : "edit history"
   posts ||--o{ post_hashtags : indexes
@@ -237,6 +239,8 @@ Conventions:
 | Thread replies | `posts (reply_to_id, id)` |
 | A club's timeline, and clubs in Home | partial `posts (club_id, id DESC) WHERE it's a post, not a reply, and not taken out` |
 | A club's events, coming up and over | `events (club_id, over_at)` |
+| What's in Today, by person | `today_posts (author_id, id DESC)` |
+| Erasing what has expired | `today_posts (expires_at)` |
 | Hashtag pages | `post_hashtags (tag, post_id DESC)` |
 | Trends (24h window) | `post_hashtags (created_at)` |
 | "Do I follow X?" (home + fan-out) | unique `follows (follower_id, followee_id)` |
@@ -342,6 +346,28 @@ without knowing it's an event. `createPost` and `editPost` take an `event`; the 
   needs the worker.
 - Lists of events run in the order they happen, a page at a time. They aren't feeds, so they don't go through `loadFeed`.
 
+### Today
+
+A photo or a few words that are gone after 24 hours (`services/today.ts`). They live in their own table, `today_posts`, and
+not in `posts`, so nothing meant to vanish can turn up in a feed, search, a hashtag page, RSS or a link preview.
+
+- **For members only.** Anyone signed in can see someone's Today, from Home if they follow them or from the profile. Visitors
+  can't, so search engines and archives never keep a copy. Blocks, mutes and suspensions apply as they do on profiles.
+- **Nobody is told who looked, and we can't tell them.** Which ones you've seen is kept in your own browser
+  (`components/today/seen.ts`) and never sent to us. A heart tells only the author. There's no count for anyone.
+- **Nothing plays by itself.** It moves on when you tap, swipe or press a key, and it ends.
+- **The row on Home** has you first, then the people you follow, whoever shared something last first. It isn't reordered by
+  what you've seen or who you'd open. `todayFeed` looks up each person's newest one in the index, takes 100 people, and
+  then loads theirs. Hidden words apply, and there's a switch for the whole row. Measured at 26 ms for someone who follows 1,000
+  people, with 160,000 things up.
+- **It's hidden the moment it expires,** because every query asks for what's still up (`up()`), using the database's clock.
+  Then `sweepToday` erases it: the photo first, so a failure leaves a row to try again from. That's an hour after it expires, so a
+  report sent just as something disappears still has something to show. Deleting one yourself erases it at once.
+- **Moderators get to finish.** Something with an open report is kept until the report is dealt with, even if its author
+  deletes it. Something moderators removed is kept for 30 days, so that can be undone. Its author sees that it was removed
+  and why, for as long as it would have been up.
+- Someone can have 20 up at once. Adding one locks their row, so two at the same moment can't both be the twentieth.
+
 ### Optional feeds (roadmap)
 
 The Charter allows *opt-in* feeds with published rules. Architecturally, a feed is just another skeleton generator:
@@ -387,6 +413,9 @@ Why it matters:
 - Full size is ≤ 2048 px WebP at q82. The grid thumbnail is a 640×640 attention-cropped WebP. The dominant colour is
   stored as a loading placeholder.
 - Avatars are 400×400 and banners 1500×500.
+- A photo in Today is one WebP that fits in 1440×1920. `/media` gives it only to a signed-in member who can see the post, and
+  tells the browser to keep it for ten minutes at most, or less if it goes sooner. It never comes from the CDN: `mediaUrl`
+  always points these at the app. Keep `t/` out of any public bucket.
 - Keys are content-addressed by a fresh UUIDv7 (`p/2026/10/<id>.webp`), so a key's bytes **never change**: a new
   upload always gets a new key, and caches never serve a stale version. *Availability* can change, though. Before
   serving a post photo, `/media` checks that its post isn't deleted or removed and its author isn't suspended. Avatars
@@ -447,6 +476,7 @@ The first link in a post gets a card: title, description, picture, and the site 
   flood anyone.
 - Read side: grouping happens at presentation time ("Lena and 3 others liked your post"). Replies, quotes, and mentions
   are always shown individually because they're conversations.
+- News about something in Today goes when it does. The badge applies the same rule.
 - The unread badge polls an indexed `COUNT` (`/api/notifications/unread`) on navigation and every 60 seconds. Upgrade
   path: SSE from a small fan-out service subscribed to Postgres `LISTEN/NOTIFY`, later Redis pub/sub, plus Web Push for
   the PWA.
@@ -460,6 +490,7 @@ flowchart LR
   M["Member"] -- "report: rule + details" --> Q[("reports")]
   Q --> MOD["Moderator queue (/admin)"]
   MOD -- "remove / restore post" --> P[("posts.removed_at")]
+  MOD -- "remove / restore from Today" --> TD[("today_posts.removed_at")]
   MOD -- "suspend / unsuspend" --> U[("users.suspended_at, sessions purged")]
   MOD -- "dismiss" --> Q
   MOD ==> LOG[("moderation_actions")]
@@ -496,7 +527,7 @@ flowchart LR
 | Credential theft | argon2id (OWASP params: 19 MiB, t=2). Login timing equalised with a dummy hash for unknown users. |
 | Session theft / DB leak | 160-bit random tokens. The DB stores only `sha256(token)`. Cookies are `HttpOnly`, `SameSite=Lax`, and `Secure` when `PUBLIC_URL` is https. 30-day sliding expiry enforced server-side. Password change revokes every session. |
 | Account recovery | `/forgot` gives the same answer, equally fast, whether or not the account exists. Links are 160-bit tokens stored as `sha256`, work once for one hour, and die if the password or address changes. At most three are live per account, and asking again doesn't cancel earlier ones, so a stranger can neither flood an inbox nor lock its owner out. Opening a link doesn't use it up, because mail scanners do that. Links are built from `PUBLIC_URL`, never the `Host` header. |
-| Email addresses | Members confirm their address before posting (`mustConfirmEmail`, enforced in `createPost`). A site that can't send email doesn't ask. Changing address needs the password and happens only when the new inbox confirms it. The old, confirmed address is warned straight away, and resetting the password cancels the change. Confirming takes a button press, because mail scanners open links. |
+| Email addresses | Members confirm their address before posting (`mustConfirmEmail`, enforced in `requireAuthor`). A site that can't send email doesn't ask. Changing address needs the password and happens only when the new inbox confirms it. The old, confirmed address is warned straight away, and resetting the password cancels the change. Confirming takes a button press, because mail scanners open links. |
 | Email | Mail to other machines must be encrypted (`requireTLS`). Production without `SMTP_URL` sends nothing rather than logging live reset links. Messages are plain text, with no tracking, and never include a display name. |
 | CSRF | Mutations are Server Actions (POST-only, with Next's built-in Origin/Host check) or same-site cookies. No state-changing GETs. |
 | XSS | User text is **tokenized and rendered as React text nodes**, never as HTML. Links get `rel="noopener noreferrer nofollow ugc"`. Media is served with `default-src 'none'`. |
@@ -558,8 +589,12 @@ log.
   slow to start doesn't.
 - **Health:** `/api/health` says the server is running. `/api/ready` also asks the database, sharing one query between
   callers so that asking a lot can't tie up connections.
+- **Housekeeping:** `src/server/housekeeping.ts`, started from the same file, erases what has expired in Today when the server
+  starts and every ten minutes after. With several servers, each batch is locked by whoever gets there first. The worker on
+  the roadmap will take this over.
 - **Backups:** continuous WAL archiving / PITR on the managed Postgres, plus bucket versioning for media. Restores
-  are drilled quarterly.
+  are drilled quarterly. Backups remember what the app has erased, so give them a limit (say 30 days), and turn versioning off for
+  `t/`. After a restore, the first housekeeping run erases what expired in the meantime.
 - **Observability:** structured logs from actions (`[action] unexpected error`), Next's OpenTelemetry hook
   (`instrumentation.ts`, not connected yet) for traces, and Postgres `pg_stat_statements` for slow-query review. SLOs: home timeline
   p95 < 300 ms, post publish p95 < 800 ms with photos.

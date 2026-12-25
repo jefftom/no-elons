@@ -2,6 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { getViewer } from "@/server/auth/viewer";
 import { db } from "@/server/db";
 import { users } from "@/server/db/schema";
+import { photoExpiry } from "@/server/services/today";
 import { isValidKey, storage } from "@/server/storage";
 
 /**
@@ -56,18 +57,40 @@ async function linkImageVisible(key: string): Promise<boolean> {
   return row?.ok === true;
 }
 
+/**
+ * How long a browser may keep a photo from Today, in seconds: never past the
+ * moment it goes, and ten minutes at most, because its author can delete it.
+ * Null if this visitor can't see it. Only members can, so it's never cached for others.
+ */
+async function todayPhotoAge(key: string): Promise<number | null> {
+  const viewer = await getViewer();
+  const goneAt = viewer && (await photoExpiry(viewer.id, key));
+  return goneAt ? Math.min(600, Math.max(0, Math.floor((goneAt.getTime() - Date.now()) / 1000))) : null;
+}
+
+/** What to tell the browser about keeping it. Null if this visitor can't have it. */
+async function cacheRule(key: string): Promise<string | null> {
+  // What only some people can see mustn't end up in a cache that others share.
+  const moderatorsOnly = async () => ((await viewerModerates()) ? "private, no-store" : null);
+  if (key.startsWith("t/")) {
+    const age = await todayPhotoAge(key);
+    return age === null ? moderatorsOnly() : `private, max-age=${age}`;
+  }
+  if (await isVisible(key)) return "public, max-age=86400";
+  return isProfileImage(key) ? moderatorsOnly() : null;
+}
+
 export async function GET(_req: Request, { params }: { params: Promise<{ key: string[] }> }) {
   const key = (await params).key.join("/");
   if (!isValidKey(key)) return notFound();
-  const visible = await isVisible(key);
-  if (!visible && !(isProfileImage(key) && (await viewerModerates()))) return notFound();
+  const cache = await cacheRule(key);
+  if (!cache) return notFound();
   const data = await storage.get(key);
   if (!data) return notFound();
   return new Response(new Uint8Array(data), {
     headers: {
       "Content-Type": "image/webp",
-      // What only moderators can see mustn't end up in a cache that others share.
-      "Cache-Control": visible ? "public, max-age=86400" : "private, no-store",
+      "Cache-Control": cache,
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'",
     },

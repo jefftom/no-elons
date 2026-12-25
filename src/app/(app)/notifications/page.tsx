@@ -22,6 +22,8 @@ const META: Record<NotificationView["type"], { icon: React.ReactNode; verb: stri
   mention: { icon: <AtSign size={20} />, verb: "mentioned you", color: "text-accent" },
   event_change: { icon: <CalendarClock size={20} />, verb: "changed an event you’re going to", color: "text-accent" },
   event_cancel: { icon: <CalendarX2 size={20} />, verb: "cancelled an event you were going to", color: "text-danger" },
+  today_like: { icon: <Heart size={20} fill="currentColor" />, verb: "liked what you put in Today", color: "text-like" },
+  today_mention: { icon: <AtSign size={20} />, verb: "mentioned you in Today", color: "text-accent" },
 };
 
 export default async function NotificationsPage({ searchParams }: { searchParams: Promise<{ cursor?: string }> }) {
@@ -94,6 +96,10 @@ export default async function NotificationsPage({ searchParams }: { searchParams
                   ) : n.post ? (
                     <Link href={`/p/${n.post.id}`} className="mt-1 line-clamp-3 block text-[15px] text-muted hover:text-ink">
                       {n.post.body || (n.post.media.length ? "📷 Photo" : "")}
+                    </Link>
+                  ) : n.today ? (
+                    <Link href={`/today/${n.today.username}?item=${n.today.id}`} className="mt-1 line-clamp-3 block text-[15px] text-muted hover:text-ink">
+                      {n.today.body || (n.today.photo ? "📷 Photo" : "See it")}
                     </Link>
                   ) : null}
                 </div>

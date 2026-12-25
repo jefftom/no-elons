@@ -11,7 +11,7 @@ import { dbAvailable, makeUser, png, truncateAll } from "./helpers";
 describe("feed rules in words", () => {
   it("says what the plain Home is", () => {
     expect(isPlainFeed(PLAIN_FEED, [], [])).toBe(true);
-    expect(describeFeed(PLAIN_FEED, [], [])).toEqual(["Posts from people you follow, and nothing else.", "Newest first. Nobody can pay to be in it, and nobody else can change it."]);
+    expect(describeFeed(PLAIN_FEED, [], [])).toEqual(["Posts from people you follow, and nothing else.", "A row at the top for what they put in Today, which is gone after 24 hours.", "Newest first. Nobody can pay to be in it, and nobody else can change it."]);
   });
 
   it("lists every rule that's on, and shortens long lists", () => {
@@ -26,12 +26,15 @@ describe("feed rules in words", () => {
     expect(isPlainFeed(PLAIN_FEED, [{ username: "ana", amount: "daily" }], [])).toBe(false);
     expect(lines).toEqual([
       "Posts from people you follow, plus anything tagged #birding or #transit.",
+      "A row at the top for what they put in Today, which is gone after 24 hours.",
       "No reposts or posts with a link.",
       "One post a day from @ana.",
       "No reposts from @bo or @cy.",
       "Nothing that mentions “a”, “b”, “c” or 2 more.",
       "Newest first. Nobody can pay to be in it, and nobody else can change it.",
     ]);
+    expect(isPlainFeed({ ...PLAIN_FEED, today: false }, [], [])).toBe(false);
+    expect(describeFeed({ ...PLAIN_FEED, today: false }, [], [])[1]).toBe("No row for Today.");
     expect(isPlainFeed(PLAIN_FEED, [], ["Night Bakers"])).toBe(false);
     expect(describeFeed(PLAIN_FEED, [], ["Night Bakers"])[0]).toBe("Posts from people you follow, plus what’s posted in Night Bakers.");
     expect(describeFeed(settings, [], ["Night Bakers", "Tram Fans"])[0]).toBe(
@@ -69,7 +72,7 @@ describe("feed rules in words", () => {
 
 const bodies = (page: { items: { post: { body: string } }[] }) => page.items.map((i) => i.post.body);
 const at = (iso: string) => ({ createdAt: new Date(iso) });
-const choose = (change: Partial<FeedChoices> = {}): FeedChoices => ({ reposts: true, replies: true, text: true, photos: true, links: true, hiddenWords: "", ...change });
+const choose = (change: Partial<FeedChoices> = {}): FeedChoices => ({ today: true, reposts: true, replies: true, text: true, photos: true, links: true, hiddenWords: "", ...change });
 
 describe.skipIf(!dbAvailable())("a Home you control", () => {
   beforeEach(truncateAll);
@@ -259,7 +262,7 @@ describe.skipIf(!dbAvailable())("a Home you control", () => {
     await expect(saveFeedSettings(me.id, choose({ hiddenWords: "x".repeat(51) }))).rejects.toThrow("50 characters");
     await expect(saveFeedSettings(me.id, choose({ hiddenWords: Array.from({ length: 101 }, (_, i) => `w${i}`).join("\n") }))).rejects.toThrow("up to 100");
     await expect(followTopic(me.id, "not a tag")).rejects.toThrow("hashtags");
-    const mine = { reposts: false, replies: true, text: true, photos: true, links: true, hiddenWords: ["spoilers"], topics: ["birding"] };
+    const mine = { today: true, reposts: false, replies: true, text: true, photos: true, links: true, hiddenWords: ["spoilers"], topics: ["birding"] };
     expect(await getFeedSettings(me.id)).toEqual(mine);
     expect((await exportUserData(me.id, "https://example.com"))?.homeFeed).toEqual({ ...mine, people: [{ username: friend.username, amount: "daily" }] });
 
