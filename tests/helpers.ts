@@ -19,6 +19,6 @@ export function png(color = "#ff5a3c", width = 64, height = 48): Promise<Buffer>
 }
 
 export async function truncateAll() {
-  await sql`truncate users, sessions, email_tokens, posts, link_previews, post_media, post_revisions, likes, bookmarks, follows, blocks, mutes,
+  await sql`truncate users, sessions, email_tokens, posts, link_previews, post_media, post_revisions, likes, bookmarks, follows, feed_settings, topic_follows, blocks, mutes,
     post_hashtags, mentions, notifications, lists, list_members, reports, moderation_actions, invites, site_settings restart identity cascade`;
 }

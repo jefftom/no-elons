@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import Link from "next/link";
-import { Clock, Images, Scale, Sparkles } from "lucide-react";
+import { Clock, Images, Scale, SlidersHorizontal, Sparkles } from "lucide-react";
 import { Composer } from "@/components/composer";
 import { EmptyState, Feed } from "@/components/feed";
 import { FindPeople } from "@/components/find-people";
@@ -8,7 +8,9 @@ import { StopSign } from "@/components/logo";
 import { PageHeader } from "@/components/page-header";
 import { getViewer, getViewerInfo } from "@/server/auth/viewer";
 import { everyoneFeed, homeFeed } from "@/server/services/feeds";
+import { getFeedSettings, limitedPeople } from "@/server/services/feed-settings";
 import { whoToFollow } from "@/server/services/relationships";
+import { isPlainFeed } from "@/lib/feed-settings";
 import { parseCursor } from "@/lib/ids";
 import { FOLLOW_GOAL, HIDE_FIND_PEOPLE_COOKIE } from "@/lib/onboarding";
 
@@ -34,16 +36,21 @@ export default async function HomePage({ searchParams }: Props) {
 
   const { followingCount, postCount } = (await getViewer())!;
   const suggest = !cursor && followingCount < FOLLOW_GOAL && !(await cookies()).has(HIDE_FIND_PEOPLE_COOKIE);
-  const [page, people] = await Promise.all([homeFeed(viewer.id, cursor), suggest ? whoToFollow(viewer.id, 6) : []]);
+  const [page, people, settings, limited] = await Promise.all([
+    homeFeed(viewer.id, cursor),
+    suggest ? whoToFollow(viewer.id, 6) : [],
+    getFeedSettings(viewer.id),
+    limitedPeople(viewer.id),
+  ]);
   return (
     <>
       <PageHeader
         title="Home"
-        subtitle="People you follow · newest first"
+        subtitle={isPlainFeed(settings, limited) ? "People you follow · newest first" : "Your rules · newest first"}
         right={
-          <span className="hidden items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1 text-xs font-bold text-muted sm:flex" title="Your timeline is never re-ranked.">
-            <Clock size={13} /> Chronological
-          </span>
+          <Link href="/settings/feed" className="btn-outline shrink-0" title="Choose what goes into Home">
+            <SlidersHorizontal size={16} /> Your feed
+          </Link>
         }
       />
       {sp.welcome ? (
@@ -107,7 +114,7 @@ export default async function HomePage({ searchParams }: Props) {
 
 function Landing({ goodbye }: { goodbye: boolean }) {
   const pillars = [
-    { icon: <Clock size={20} />, title: "Chronological, always", body: "Home is the people you follow, newest first. Nobody re-ranks it." },
+    { icon: <Clock size={20} />, title: "Chronological, always", body: "Home is the people you follow, newest first. Nobody re-ranks it, and you choose what goes in." },
     { icon: <Images size={20} />, title: "Photos & posts", body: "A photo grid on every profile, quick posts in the timeline." },
     { icon: <Scale size={20} />, title: "No owner override", body: "Public rules, a public moderation log, and no paid reach." },
   ];

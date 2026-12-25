@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Pin, Repeat2, ShieldCheck } from "lucide-react";
+import { Hash, Pin, Repeat2, ShieldCheck } from "lucide-react";
 import { editWindowOpen } from "@/lib/limits";
 import { ruleTitle } from "@/lib/rules";
 import type { FeedItem, PostView, UserSummary } from "@/server/views";
@@ -120,7 +120,7 @@ type CardProps = {
 };
 
 export function PostCard({ item, viewer, variant = "feed", threadLine = false }: CardProps) {
-  const { post, repostedBy, pinned } = item;
+  const { post, repostedBy, pinned, why } = item;
   if (post.state !== "ok") return <Tombstone post={post} />;
 
   const isOwn = viewer?.id === post.author.id;
@@ -134,6 +134,8 @@ export function PostCard({ item, viewer, variant = "feed", threadLine = false }:
       isPinned={!!pinned}
       signedIn={!!viewer}
       isModerator={viewer?.role === "moderator" || viewer?.role === "admin"}
+      why={why}
+      reposter={why && repostedBy ? { id: repostedBy.id, username: repostedBy.username } : undefined}
     />
   );
   const actions = (
@@ -242,6 +244,14 @@ export function PostCard({ item, viewer, variant = "feed", threadLine = false }:
             <Repeat2 size={14} className="shrink-0" />
             <Link href={`/@${repostedBy.username}`} className="pointer-events-auto truncate hover:underline">
               {viewer?.id === repostedBy.id ? "You" : repostedBy.displayName} reposted
+            </Link>
+          </div>
+        ) : null}
+        {why?.kind === "topic" ? (
+          <div className="mb-1 ml-[30px] flex items-center gap-1.5 text-[13px] font-semibold text-muted">
+            <Hash size={14} className="shrink-0" />
+            <Link href={`/tags/${encodeURIComponent(why.tag)}`} className="pointer-events-auto min-w-0 truncate hover:underline">
+              Because you follow #{why.tag}
             </Link>
           </div>
         ) : null}

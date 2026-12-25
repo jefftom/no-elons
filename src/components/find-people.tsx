@@ -32,7 +32,7 @@ export function FindPeople({ people, followingCount, viewerId }: { people: Array
           </button>
         </div>
         <p className="mt-1 text-sm text-muted">
-          {done ? "Their posts are below, newest first. Follow as many more as you like." : "Their posts will fill your Home, newest first. Nothing else gets added."}
+          {done ? "Their posts are below, newest first. Follow as many more as you like." : "Their posts will fill your Home, newest first. Nothing else gets added unless you ask for it."}
         </p>
         <div className="mt-3 flex items-center gap-3">
           <div role="progressbar" aria-label="People followed" aria-valuemin={0} aria-valuemax={FOLLOW_GOAL} aria-valuenow={progress} className="h-2 flex-1 overflow-hidden rounded-full bg-surface-3">

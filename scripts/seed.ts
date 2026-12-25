@@ -15,6 +15,7 @@ import { linkPreviews, posts, users } from "../src/server/db/schema";
 import { hashPassword } from "../src/server/auth/password";
 import { storeAvatar, storeBanner, storeLinkImage } from "../src/server/media";
 import { createPost, editPost, setBookmark, setLike, setPinned, setRepost } from "../src/server/services/posts";
+import { followTopic } from "../src/server/services/feed-settings";
 import { follow } from "../src/server/services/relationships";
 import { createUser } from "../src/server/services/users";
 import { dismissReport, removePost, reportContent, suspendUser } from "../src/server/services/moderation";
@@ -333,6 +334,9 @@ async function main() {
   for (const u of ["maya", "june", "lena"]) await addListMember(ids.demo, photographers, u);
   const transit = await createList(ids.priya, { name: "Transit & bikes", description: "Frequency is freedom.", isPrivate: false });
   for (const u of ["kofi", "priya", "ravi"]) await addListMember(ids.priya, transit, u);
+
+  // ── A Home someone has tuned ───────────────────────────────────────────
+  await followTopic(ids.maya, "transit");
 
   // ── Moderation, in public ──────────────────────────────────────────────
   await reportContent(ids.lena, { postId: P.spam1 }, { rule: "spam", details: "Crypto scam link, hijacking #goldenhour." });

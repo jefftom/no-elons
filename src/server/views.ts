@@ -3,6 +3,7 @@
  * consume them. Nothing here touches the database, so the same views can be
  * served from a JSON API or ActivityPub later.
  */
+import type { Amount, Why } from "@/lib/feed-settings";
 import type { linkPreviews, users } from "./db/schema";
 import { mediaUrl } from "./storage";
 
@@ -77,6 +78,8 @@ export type FeedItem = {
   post: PostView;
   repostedBy?: UserSummary;
   pinned?: boolean;
+  /** Home only: the rule that let it in. Not set on your own posts. */
+  why?: Why;
 };
 
 export type FeedPage = { items: FeedItem[]; nextCursor: string | null };
@@ -87,6 +90,8 @@ export type Relationship = {
   blocking: boolean;
   blockedBy: boolean;
   muting: boolean;
+  /** How much of them you chose to see in Home. Null if you don't follow them. */
+  amount: Amount | null;
 };
 
 type UserRow = typeof users.$inferSelect;

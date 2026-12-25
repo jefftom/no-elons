@@ -13,6 +13,8 @@ export type FeedEntry = {
   postId: string;
   authorId: string;
   reposterId?: string;
+  /** The followed hashtag that brought it into Home. */
+  topic?: string;
   pinned?: boolean;
 };
 
