@@ -703,6 +703,21 @@ export const reports = pgTable(
   ],
 );
 
+/**
+ * Files in storage that nothing points at any more. A key goes on in the same
+ * transaction that lets go of the file, and comes off once it has really been
+ * deleted (server/erasure.ts), so an outage can't leave a deleted photo behind.
+ */
+export const filesToErase = pgTable(
+  "files_to_erase",
+  {
+    key: text("key").primaryKey(),
+    addedAt: timestamp("added_at", { withTimezone: true }).notNull().defaultNow(),
+    triedAt: timestamp("tried_at", { withTimezone: true }),
+  },
+  (t) => [index("files_to_erase_tried_idx").on(t.triedAt)],
+);
+
 export const moderationActionType = pgEnum("moderation_action_type", [
   "remove_post",
   "restore_post",

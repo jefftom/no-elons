@@ -42,7 +42,7 @@ flowchart LR
 
   subgraph Data
     PG[("PostgreSQL 16: source of truth")]
-    BLOB[("Blob storage: local disk, then S3/R2")]
+    BLOB[("Members' files: a private bucket, or a folder")]
   end
 
   B -- "HTML / RSC stream" --> RSC
@@ -50,7 +50,7 @@ flowchart LR
   B -- "GET images" --> RH
   SVC --> PG
   SVC --> BLOB
-  CDN[["CDN"]] -. "prod: serves media" .-> BLOB
+  CDN[["CDN, later"]] -. "copies from /media" .-> RH
   B -. prod .-> CDN
 ```
 
@@ -66,15 +66,16 @@ src/
     (app)/                 ← the three-column app shell + every in-app page
     (auth)/                ← login / signup / forgot / reset / confirm
     actions/               ← "use server" entry points: auth, rate-limit, validate, call a service, refresh
-    media/[...key]/        ← serves local media (bypassed by a CDN in production)
+    media/[...key]/        ← the only way to a member's file: checks it may be seen, then hands it over
   components/              ← UI. Server components by default; client islands for interactivity
   server/
     db/                    ← Drizzle schema + client (one pool per process)
     auth/                  ← password hashing, DB sessions, request-scoped viewer
     services/              ← THE DOMAIN: posts, feeds, hydration, relationships, notifications, moderation, lists, export…
-    storage/               ← BlobStorage interface + local driver
+    storage/               ← BlobStorage: a private bucket (S3) or a folder
     email/                 ← sendEmail: SMTP, or the terminal in development. Plain-text messages
     media.ts               ← image pipeline (sharp)
+    erasure.ts             ← deleting files, and trying again until it works
     views.ts               ← view models (PostView, UserSummary, …) — the contract between services and UI
   lib/                     ← pure, shared logic: ids, text tokenizer, validation, limits, rules, time
 drizzle/                   ← generated SQL migrations (committed)
@@ -415,16 +416,20 @@ Why it matters:
 - Avatars are 400×400 and banners 1500×500.
 - A photo in Today is one WebP that fits in 1440×1920. `/media` gives it only to a signed-in member who can see the post, and
   tells the browser to keep it for ten minutes at most, or less if it goes sooner. It never comes from the CDN: `mediaUrl`
-  always points these at the app. Keep `t/` out of any public bucket.
+  always points these at the app.
 - Keys are content-addressed by a fresh UUIDv7 (`p/2026/10/<id>.webp`), so a key's bytes **never change**: a new
   upload always gets a new key, and caches never serve a stale version. *Availability* can change, though. Before
   serving a post photo, `/media` checks that its post isn't deleted or removed and its author isn't suspended. Avatars
   and banners stop loading with a suspension too, except for moderators, whose copy is never cached. Other responses
-  are cached for a day. In production, the moderation action also purges the key from the CDN (a hook on
-  `removePost`/`suspendUser`).
-- Storage sits behind a 4-method `BlobStorage` interface. `LocalStorage` writes to `MEDIA_DIR` and serves via
-  `/media/*` with a locked-down CSP. In production, an S3-compatible driver (R2, S3, MinIO) plus a CDN replaces it,
-  with `MEDIA_PUBLIC_BASE_URL` pointing at the CDN so the app never proxies image bytes.
+  are cached for a day. If storage isn't answering, the reply is a 503 that nothing caches.
+- **Where files are kept.** Behind a small interface (`put`, `get`, `delete`) are `S3Storage`, a private bucket at any S3
+  service, and `LocalStorage`, a folder. Nothing outside reads either directly: a public bucket would go on showing what
+  was removed. At startup the server tries the bucket out, and refuses to run if a stranger can read from it. See
+  [ADR 9](adr/0009-private-bucket.md).
+- **Deleting.** A service calls `eraseLater(tx, keys)` in the transaction that lets go of the files, then `eraseNow(keys)`
+  (`server/erasure.ts`). What can't be deleted stays in `files_to_erase`, and housekeeping tries again every ten minutes.
+- **A CDN** can go in front of `/media` later (`MEDIA_PUBLIC_BASE_URL`). First, removing a post or suspending someone has
+  to tell the CDN to drop its copies, or they stay up for as long as a day.
 - Processing happens synchronously in the request. That's fine for photos (≈100–300 ms). Video will need a job queue
   and transcoding workers, and the queue goes in at that point.
 
@@ -589,19 +594,19 @@ log.
   slow to start doesn't.
 - **Health:** `/api/health` says the server is running. `/api/ready` also asks the database, sharing one query between
   callers so that asking a lot can't tie up connections.
-- **Housekeeping:** `src/server/housekeeping.ts`, started from the same file, erases what has expired in Today when the server
-  starts and every ten minutes after. With several servers, each batch is locked by whoever gets there first. The worker on
+- **Housekeeping:** `src/server/housekeeping.ts`, started from the same file, erases what has expired in Today, and
+  files that couldn't be deleted earlier, when the server starts and every ten minutes after. With several servers, each batch is locked by whoever gets there first. The worker on
   the roadmap will take this over.
-- **Backups:** continuous WAL archiving / PITR on the managed Postgres, plus bucket versioning for media. Restores
-  are drilled quarterly. Backups remember what the app has erased, so give them a limit (say 30 days), and turn versioning off for
-  `t/`. After a restore, the first housekeeping run erases what expired in the meantime.
+- **Backups:** continuous WAL archiving / PITR on the managed Postgres, and a bucket whose provider keeps several
+  copies. Restores are drilled quarterly. Backups remember what the app has erased, so give them a limit (say 30 days). That
+  includes old versions of files, if the bucket keeps any: none at all for `t/`. After a restore, the first housekeeping run erases what expired in the meantime.
 - **Observability:** structured logs from actions (`[action] unexpected error`), Next's OpenTelemetry hook
   (`instrumentation.ts`, not connected yet) for traces, and Postgres `pg_stat_statements` for slow-query review. SLOs: home timeline
   p95 < 300 ms, post publish p95 < 800 ms with photos.
 - **Deployment:** the `Dockerfile` builds a slim standalone Next server image that runs migrations, then
   `server.js`. `docker compose --profile full up` runs the whole stack locally. Any container host works (Fly, Render,
   Railway, ECS, k8s).
-- **CI:** GitHub Actions runs typecheck, unit and integration tests against a Postgres service container, and a
+- **CI:** GitHub Actions runs typecheck, unit and integration tests against Postgres and a storage server, and a
   production build on every push.
 
 ---
@@ -616,3 +621,4 @@ log.
 - [0006: A public moderation log](adr/0006-public-moderation-log.md)
 - [0007: Database sessions, not JWTs](adr/0007-database-sessions.md)
 - [0008: Link previews are fetched by the server and kept as snapshots](adr/0008-server-side-link-previews.md)
+- [0009: Members' files live in a private bucket, and deletions are kept track of](adr/0009-private-bucket.md)

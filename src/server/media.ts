@@ -4,11 +4,12 @@
  *  - EXIF orientation is applied, then ALL metadata (GPS, camera, etc.) is dropped
  *  - images are resized and stored as WebP, plus a square thumbnail for grids
  *  - the dominant colour is kept as a loading placeholder
- * Work happens at upload time so serving is just static files behind a CDN.
+ * Work happens at upload time, so serving is only handing over a file.
  */
 import sharp, { type Metadata } from "sharp";
 import { uuidv7 } from "@/lib/ids";
 import { LIMITS } from "@/lib/limits";
+import { discard } from "./erasure";
 import { AppError } from "./errors";
 import { storage } from "./storage";
 
@@ -50,6 +51,17 @@ function datedPrefix(kind: string): string {
   return `${kind}/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
+/** Saves one photo's files. All of them or, if one won't save, none. */
+async function save(files: Record<string, Buffer>): Promise<void> {
+  const results = await Promise.allSettled(Object.entries(files).map(([key, data]) => storage.put(key, data, "image/webp")));
+  // Only once they've all finished: one that was still being written would survive the clean-up.
+  const failed = results.find((r) => r.status === "rejected");
+  if (!failed) return;
+  await discard(Object.keys(files));
+  console.error("[media] couldn't save an image:", (failed.reason as Error).message);
+  throw new AppError("We couldn't save your picture. Try again in a minute.", "unavailable");
+}
+
 export async function storePostPhoto(input: Buffer): Promise<StoredPhoto> {
   const image = await decode(input);
   const id = uuidv7();
@@ -69,7 +81,7 @@ export async function storePostPhoto(input: Buffer): Promise<StoredPhoto> {
 
   const storageKey = `${prefix}/${id}.webp`;
   const thumbKey = `${prefix}/${id}_t.webp`;
-  await Promise.all([storage.put(storageKey, full.data, "image/webp"), storage.put(thumbKey, thumb, "image/webp")]);
+  await save({ [storageKey]: full.data, [thumbKey]: thumb });
   return { storageKey, thumbKey, width: full.info.width, height: full.info.height, color: toHex(dominant) };
 }
 
@@ -84,7 +96,7 @@ export async function storeTodayPhoto(input: Buffer): Promise<StoredTodayPhoto> 
     .toBuffer({ resolveWithObject: true });
   const { dominant } = await sharp(data).stats();
   const key = `${datedPrefix("t")}/${uuidv7()}.webp`;
-  await storage.put(key, data, "image/webp");
+  await save({ [key]: data });
   return { key, width: info.width, height: info.height, color: toHex(dominant) };
 }
 
@@ -110,7 +122,7 @@ export async function storeLinkImage(input: Buffer): Promise<StoredLinkImage | n
     .toBuffer({ resolveWithObject: true });
   const { dominant } = await sharp(out.data).stats();
   const key = `${datedPrefix("l")}/${uuidv7()}.webp`;
-  await storage.put(key, out.data, "image/webp");
+  await save({ [key]: out.data });
   return { key, width: out.info.width, height: out.info.height, color: toHex(dominant) };
 }
 
@@ -118,7 +130,7 @@ export async function storeAvatar(input: Buffer): Promise<string> {
   const image = await decode(input);
   const data = await image.resize({ width: 400, height: 400, fit: "cover", position: "attention" }).webp({ quality: 82 }).toBuffer();
   const key = `${datedPrefix("a")}/${uuidv7()}.webp`;
-  await storage.put(key, data, "image/webp");
+  await save({ [key]: data });
   return key;
 }
 
@@ -126,10 +138,6 @@ export async function storeBanner(input: Buffer): Promise<string> {
   const image = await decode(input);
   const data = await image.resize({ width: 1500, height: 500, fit: "cover", position: "attention" }).webp({ quality: 80 }).toBuffer();
   const key = `${datedPrefix("b")}/${uuidv7()}.webp`;
-  await storage.put(key, data, "image/webp");
+  await save({ [key]: data });
   return key;
-}
-
-export async function deleteBlobs(keys: Array<string | null | undefined>): Promise<void> {
-  await Promise.all(keys.filter((k): k is string => !!k).map((k) => storage.delete(k).catch(() => {})));
 }

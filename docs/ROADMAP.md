@@ -2,7 +2,7 @@
 
 > Written 2026-10-02 from a structured review of this repo: 6 lens-specific planners (launch/legal, growth, product, open network, trust & safety, business), a codebase gap scan, a completeness critic and a 3-judge scoring panel (impact, launch risk, leverage). ✅ marks items already shipped on the MVP branch.
 
-The MVP proves the product works: a chronological Home, the photo Grid, the Charter and a public moderation log. It has not yet shown that people want it, and it isn't ready to launch. It runs only on localhost. It sends no email. Media lives on one Docker volume. There are no Terms, no public takedown path and no budget. This roadmap puts real testers on a private staging site within two weeks. It closes the launch blockers in the order risk requires, and holds the big bets (federation, packs, push) until testers show they matter. The NO ELONS stop sign stays as the mark, but counsel signs off on it before anything is filed or announced in public.
+The MVP proves the product works: a chronological Home, the photo Grid, the Charter and a public moderation log. It has not yet shown that people want it, and it isn't ready to launch. It runs only on localhost. It sends no email. Photos live on one Docker volume until there's a storage account (the code for a bucket is ready). There are no Terms, no public takedown path and no budget. This roadmap puts real testers on a private staging site within two weeks. It closes the launch blockers in the order risk requires, and holds the big bets (federation, packs, push) until testers show they matter. The NO ELONS stop sign stays as the mark, but counsel signs off on it before anything is filed or announced in public.
 
 ## The next 5 moves
 
@@ -69,7 +69,7 @@ Asked for on 2026-12-24: a more even mix of Twitter, Instagram, Facebook and Tik
 | Private clubs. The first thing here that not everyone can read, so every feed, search, link preview and export needs a check | Facebook | L | — |
 | "Today": a photo or a few words for 24 hours, with no view counts (✅ 2026-12-25) | Instagram | M | — |
 | Today for people you pick, and keeping your own when they go (a private archive, off unless you ask) | Instagram | M | An audience on each post would share the first part |
-| Durable storage and the minimal worker (both listed below) | — | L | Hosting |
+| Durable storage (✅ the code, 2026-12-25) and the minimal worker (both listed below) | — | L | Hosting |
 | Short video, and Watch: full screen, swipe, newest first, and it ends | TikTok | L | Storage, worker |
 
 ## Next (2-8 weeks)
@@ -82,7 +82,7 @@ Asked for on 2026-12-24: a more even mix of Twitter, Instagram, Facebook and Tik
 | Onboarding launch slice (✅) | Waves are gated on D7 activation, so new members can't land on an empty Home | S | Invites | ✅ `whoToFollow` excludes staff and empty accounts. ✅ A "follow 5" step on Home. ✅ A prefilled #introductions post |
 | Wave-gate metrics | Gates must be measurable | S | — | D7 activation and newcomer time-to-first-reply as admin SQL. Median and p90 of `resolved_at` on `/transparency` |
 | Minimal worker | The email outbox, purge retries, retention and the NCII alarm all need a scheduler | S/M | Runtime | pg-boss plus a `src/worker` service in the Dockerfile and compose |
-| Durable storage | One lost disk means every photo is lost, because originals aren't kept (ADR 0005) | L | — | `S3Storage` with MinIO in compose and CI. A `CdnPurger` hook. A restore drill run inside the cloud account, with quarantined media kept out of cross-provider replication. Also correct the README's advice about a public bucket |
+| Durable storage | One lost disk means every photo is lost, because originals aren't kept (ADR 0005) | L | — | ✅ 2026-12-25: `S3Storage`, a private bucket checked at startup, deletions that are retried, and `npm run media:copy` (ADR 0009). Left: a storage account, telling a CDN to drop removed photos before one is used, and a restore drill inside the cloud account, with quarantined media kept out of cross-provider replication |
 | Legal foundation | The founder is personally liable today | L | Counsel (only the entity filing waits on clearance) | Legal pages under `(legal)/`. `SiteFooter`. `LICENSE`. Age and terms columns. `copyright` and `underage` rules |
 | Rulebook and Charter v1.0 | After the freeze, every new rule costs a 30-day proposal | M | Legal drafts | Append the new rules. `CHARTER_VERSION`, `docs/charter/CHANGELOG.md`, a hash test with an **emergency-amendment path** |
 | CSAM launch slice | `rules.ts:39` promises reports to authorities that nothing implements | M | Storage | `legal_holds`. `deletePost` refuses once a post has been removed. Reports foreign keys switch to `SET NULL`. Quarantine prefix. Blurred review |

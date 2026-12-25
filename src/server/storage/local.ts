@@ -1,15 +1,13 @@
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { BlobStorage } from "./index";
 
 export class LocalStorage implements BlobStorage {
   private readonly root: string;
-  private readonly publicBase: string;
 
-  constructor(root = process.env.MEDIA_DIR ?? "./.data/media", publicBase = process.env.MEDIA_PUBLIC_BASE_URL ?? "/media") {
+  constructor(root = process.env.MEDIA_DIR ?? "./.data/media") {
     // Without the ignore, the build can't tell what this path is and packs the whole project, uploaded photos included.
     this.root = path.resolve(/*turbopackIgnore: true*/ root);
-    this.publicBase = publicBase.replace(/\/$/, "");
   }
 
   private resolve(key: string): string {
@@ -21,22 +19,27 @@ export class LocalStorage implements BlobStorage {
   async put(key: string, data: Buffer): Promise<void> {
     const full = this.resolve(key);
     await mkdir(path.dirname(full), { recursive: true });
-    await writeFile(full, data);
+    // Moved into place when it's whole, so a full disk or a crash can't leave half a photo.
+    const partial = `${full}.partial`;
+    try {
+      await writeFile(partial, data);
+      await rename(partial, full);
+    } catch (err) {
+      await rm(partial, { force: true }).catch(() => {});
+      throw err;
+    }
   }
 
   async get(key: string): Promise<Buffer | null> {
     try {
       return await readFile(this.resolve(key));
-    } catch {
-      return null;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
+      throw err;
     }
   }
 
   async delete(key: string): Promise<void> {
     await rm(this.resolve(key), { force: true });
-  }
-
-  url(key: string): string {
-    return `${this.publicBase}/${key}`;
   }
 }

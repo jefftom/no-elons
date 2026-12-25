@@ -85,6 +85,13 @@
       "when": 1798191208307,
       "tag": "0011_today",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798193385187,
+      "tag": "0012_files_to_erase",
+      "breakpoints": true
     }
   ]
 }

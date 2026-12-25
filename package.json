@@ -21,12 +21,14 @@
     "db:reset": "tsx --env-file-if-exists=.env scripts/reset.ts && npm run db:migrate && npm run db:seed",
     "db:studio": "drizzle-kit studio",
     "email:test": "tsx --env-file-if-exists=.env scripts/test-email.ts",
+    "media:copy": "tsx --env-file-if-exists=.env scripts/copy-media.ts",
     "promote": "tsx --env-file-if-exists=.env scripts/promote.ts"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.2.1",
     "@oslojs/crypto": "^1.0.1",
     "@oslojs/encoding": "^1.1.0",
+    "aws4fetch": "^1.0.20",
     "drizzle-orm": "^0.45.3",
     "htmlparser2": "^12.0.0",
     "lucide-react": "^1.49.0",

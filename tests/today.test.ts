@@ -230,7 +230,7 @@ describe.skipIf(!dbAvailable())("Today", () => {
     expect(await load(key, bo.id)).toBe("404 no-store");
 
     // Even with a CDN in front of everything else, this one is only ever asked for here.
-    vi.spyOn(storage, "url").mockImplementation((k) => `https://cdn.example/${k}`);
+    vi.stubEnv("MEDIA_PUBLIC_BASE_URL", "https://cdn.example");
     expect((await todayOf(me.id, ana.username))?.items[0].photo?.url).toBe(`/media/${key}`);
 
     // No copy outlives it.

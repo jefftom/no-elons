@@ -9,7 +9,8 @@ import { and, desc, eq, inArray, isNull, lt, notExists, sql } from "drizzle-orm"
 import { firstLink, previewableUrl } from "@/lib/links";
 import { db } from "../db";
 import { linkPreviews, posts } from "../db/schema";
-import { deleteBlobs, storeLinkImage, type StoredLinkImage } from "../media";
+import { discard, eraseLater, eraseNow } from "../erasure";
+import { storeLinkImage, type StoredLinkImage } from "../media";
 import { readImage, readPage } from "../page-card";
 import type { Network } from "../safe-fetch";
 import { toLinkView, type LinkView } from "../views";
@@ -73,7 +74,7 @@ async function fetchPreview(url: string, network?: Network): Promise<PreviewRow>
       .returning();
     return row;
   } catch (err) {
-    await deleteBlobs([found?.image?.key]);
+    await discard([found?.image?.key]);
     throw err;
   }
 }
@@ -130,8 +131,12 @@ export async function sweepLinkPreviews(now = new Date()): Promise<number> {
       ),
     )
     .limit(500);
-  const gone = await db.delete(linkPreviews).where(inArray(linkPreviews.id, unused)).returning({ key: linkPreviews.imageKey });
-  await deleteBlobs(gone.map((g) => g.key));
+  const gone = await db.transaction(async (tx) => {
+    const rows = await tx.delete(linkPreviews).where(inArray(linkPreviews.id, unused)).returning({ key: linkPreviews.imageKey });
+    await eraseLater(tx, rows.map((r) => r.key));
+    return rows;
+  });
+  await eraseNow(gone.map((g) => g.key));
   return gone.length;
 }
 

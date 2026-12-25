@@ -31,6 +31,12 @@ export async function checkStartup(): Promise<void> {
       console.error("[startup] couldn't check staff passwords:", (cause as { code?: string }).code ?? (cause as Error).message);
     }
   }
+  if (!problems.length) {
+    // Only loaded now: with half the bucket's settings missing it can't be, and those are among the problems.
+    const { bucketProblem } = await import("./storage/check");
+    const found = await bucketProblem();
+    if (found) problems.push(found);
+  }
   for (const w of warnings) console.warn(`[startup] ${w}`);
   if (!problems.length) {
     // Doesn't hold up the start: the site works without email, but whoever runs it should know.

@@ -15,8 +15,9 @@ import { isPaper, TODAY_MS } from "@/lib/today";
 import { altTextSchema, contentWarningSchema, firstError, todayBodySchema } from "@/lib/validation";
 import { db, type Executor } from "../db";
 import { follows, notifications, todayLikes, todayPosts, users } from "../db/schema";
+import { discard } from "../erasure";
 import { AppError } from "../errors";
-import { deleteBlobs, storeTodayPhoto, type StoredTodayPhoto } from "../media";
+import { storeTodayPhoto, type StoredTodayPhoto } from "../media";
 import { mediaUrl, storage } from "../storage";
 import { toUserSummary, type TodayItem, type TodayPerson } from "../views";
 import { getFeedSettings } from "./feed-settings";
@@ -92,7 +93,7 @@ export async function addToday(authorId: string, input: NewToday, options: { cre
       for (const u of mentioned) await notify(tx, { recipientId: u.id, actorId: authorId, type: "today_mention", todayId: id, at: createdAt });
     });
   } catch (err) {
-    await deleteBlobs([photo?.key]);
+    await discard([photo?.key]);
     throw err;
   }
   return id;

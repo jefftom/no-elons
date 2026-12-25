@@ -72,7 +72,8 @@ Today NoElons is mostly old Twitter with a good Instagram grid. To even it out, 
 1. ✅ **Your feed, your rules.** A photos-only Home feels like Instagram, a text-only one like Twitter. Members pick.
 2. ✅ **Clubs** (Facebook), and **events** in them. Built on what's here already: lists, timelines and moderation.
 3. ✅ **"Today"** (Instagram): photos and words that are gone after 24 hours.
-4. **File storage and a background worker.** Not visible to members, but video needs both, and so do reminders by push or email.
+4. **File storage** (✅ built, waiting for a storage account) **and a background worker.** Not visible to members, but video needs
+   both, and so do reminders by push or email.
 5. **Short video and Watch** (TikTok).
 
 ### And what else? The NoElons differentiators

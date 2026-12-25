@@ -17,6 +17,9 @@ export const DEMO_PASSWORD = "noelons-demo";
 
 type Settings = Record<string, string | undefined>;
 
+/** Setting any one of these means photos should go to a bucket, so then all of them are needed. */
+export const BUCKET_SETTINGS = ["S3_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"] as const;
+
 export function checkSettings(env: Settings): { problems: string[]; warnings: string[] } {
   const problems: string[] = [];
   const warnings: string[] = [];
@@ -39,6 +42,15 @@ export function checkSettings(env: Settings): { problems: string[]; warnings: st
     if (env[name] && !/^[1-9]\d*$/.test(env[name])) problems.push(`${name} should be a whole number, 1 or more.`);
   }
 
+  const noBucket = BUCKET_SETTINGS.filter((name) => !env[name]);
+  const bucket = noBucket.length < BUCKET_SETTINGS.length;
+  if (bucket && noBucket.length) problems.push(`Photos can't go to a bucket yet: ${noBucket.join(" and ")} ${noBucket.length === 1 ? "is" : "are"} missing.`);
+  if (env.S3_ENDPOINT) {
+    const service = URL.canParse(env.S3_ENDPOINT) ? new URL(env.S3_ENDPOINT) : null;
+    if (!service || !/^https?:$/.test(service.protocol)) problems.push("S3_ENDPOINT isn't a web address. It should look like https://s3.example.com.");
+    else if (service.origin !== env.S3_ENDPOINT.replace(/\/$/, "")) problems.push("S3_ENDPOINT should stop after the host name. The bucket's name goes in S3_BUCKET.");
+  }
+
   if (site && isLocalHost(site.hostname)) {
     warnings.push(`PUBLIC_URL is ${site.origin}, so this server only checks what it needs to run on your own computer. Don't let other people use it.`);
   } else {
@@ -49,7 +61,9 @@ export function checkSettings(env: Settings): { problems: string[]; warnings: st
       problems.push("EMAIL_FROM uses resend.dev, which only delivers to you. Members couldn't confirm their address, so nobody new could post. Use your own domain.");
     }
     if (!env.SMTP_URL) warnings.push("SMTP_URL isn't set, so members can't reset a forgotten password, and don't have to confirm their email address.");
-    if (!env.MEDIA_DIR) warnings.push("MEDIA_DIR isn't set, so photos are saved inside the app's own folder. Deploying again may delete them.");
+    if (bucket && /^http:/.test(env.S3_ENDPOINT ?? "")) warnings.push("S3_ENDPOINT starts with http://, so photos travel to it unencrypted. That's only all right on a private network.");
+    if (!bucket && !env.MEDIA_DIR) warnings.push("MEDIA_DIR isn't set, so photos are saved inside the app's own folder. Deploying again may delete them.");
+    else if (!bucket) warnings.push("Photos are only on this server's disk, in MEDIA_DIR. If it breaks, they're gone. Back it up, or keep them in a bucket: see \"Keeping photos safe\" in the README.");
   }
   return { problems, warnings };
 }

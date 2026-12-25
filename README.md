@@ -61,8 +61,8 @@ A production server checks its settings before it starts, and says what's wrong 
 - **`DATABASE_URL`**: a Postgres database with its own password, not the example one.
 - **No demo accounts with staff powers.** Everyone knows their password. Run migrations only, and don't seed.
 
-It also warns you if `SMTP_URL` (outgoing email) or `MEDIA_DIR` (where photos are kept) is missing. With `PUBLIC_URL` on
-`localhost` it skips the strict checks, so you can try the production build on your own computer.
+It also warns you if `SMTP_URL` (outgoing email) is missing, or if photos are only on this server's disk. With `PUBLIC_URL`
+on `localhost` it skips the strict checks, so you can try the production build on your own computer.
 
 Then decide who can join. Anyone can at first.
 
@@ -115,6 +115,39 @@ before inviting more people than that in a day.
 
 Treat the API key like a password: anyone who has it can send email as you. `.env` isn't committed.
 
+### Keeping photos safe
+
+Photos start out as files in `MEDIA_DIR`. If that disk breaks, they're gone: we don't keep originals. Before real people post
+theirs, move them to a bucket at a storage service. Any that speaks S3 works. [Cloudflare R2](https://developers.cloudflare.com/r2/)
+is a good first choice: 10 GB is free, and showing photos doesn't cost extra (checked in December 2026). Expect to be asked
+for a payment card.
+
+1. Create a bucket and leave it **private**. Don't give it a public address. The site shows photos itself, after checking who
+   may see them, and won't start if strangers can read the bucket.
+2. Create an API token that can read and write objects **in that bucket only**. You get an access key and a secret.
+3. Set these on the server:
+
+   ```
+   S3_ENDPOINT=https://YOUR_ACCOUNT_ID.r2.cloudflarestorage.com
+   S3_BUCKET=noelons
+   S3_ACCESS_KEY_ID=...
+   S3_SECRET_ACCESS_KEY=...
+   ```
+
+   Other services have their own address, and usually want `S3_REGION` too.
+4. If there are photos already, stop the site and copy them over with the same settings. It tries the bucket out first. If it's
+   interrupted, run it again:
+
+   ```bash
+   npm run media:copy
+   ```
+
+5. Start the site. The log says so if the bucket doesn't work. Once you've seen that photos load, delete the old folder: it
+   still has the ones people delete from now on. For the same reason, don't run the copy again later.
+
+Some services can keep old versions of deleted files. If you turn that on, have them expire within 30 days, or "deleted" won't
+be true. Treat the secret like a password.
+
 ## Scripts
 
 | Command | What it does |
@@ -122,12 +155,13 @@ Treat the API key like a password: anyone who has it can send email as you. `.en
 | `npm run dev` | Next.js dev server |
 | `npm run build` / `npm start` | Production build / server |
 | `npm run typecheck` | Generate Next route types + `tsc` |
-| `npm test` | Unit tests + service integration tests against a throwaway Postgres DB (`noelons_test`, override with `TEST_DATABASE_URL`). DB suites are skipped locally if Postgres isn't reachable. |
+| `npm test` | Unit tests + service integration tests against a throwaway Postgres DB (`noelons_test`, override with `TEST_DATABASE_URL`). DB suites are skipped locally if Postgres isn't reachable. To test photo storage against a real server too: `docker compose --profile bucket up -d bucket`, then set `TEST_S3_ENDPOINT=http://localhost:7070` |
 | `npm run db:generate` | Diff `src/server/db/schema.ts` → new SQL migration in `drizzle/` |
 | `npm run db:migrate` | Apply migrations |
 | `npm run db:seed` | Seed demo data (only into an empty DB) |
 | `npm run db:reset` | Drop everything, migrate, seed (dev only). Refuses a database that isn't on this computer |
 | `npm run email:test -- <address>` | Send one real email with your settings, or say what to fix |
+| `npm run media:copy` | Copy photos from `MEDIA_DIR` to your bucket, when moving to one |
 | `npm run promote -- <user> [role]` | Make someone a `moderator` / `admin` / `user`. Published in the transparency log |
 
 ## Stack
@@ -158,8 +192,10 @@ docs/               product brief, architecture, ADRs
 | `PUBLIC_URL` | `http://localhost:3000` | Absolute links (RSS, export, emails). Required in production, starting with `https://`, which also turns on `Secure` cookies. |
 | `SMTP_URL` | | Outgoing email, e.g. `smtps://user:password@smtp.example.com`. Any provider works. Without it, development prints emails in the terminal. Production can't reset passwords, and doesn't ask members to confirm their address. Production also needs `PUBLIC_URL`. |
 | `EMAIL_FROM` | `NoElons <no-reply@your-domain>` | Who emails come from. Your provider must allow this address. |
-| `MEDIA_DIR` | `./.data/media` | Where the local storage driver writes images |
-| `MEDIA_PUBLIC_BASE_URL` | `/media` | Point at your CDN/bucket in production. Photos in Today still come through the app, so keep `t/` out of anything public |
+| `MEDIA_DIR` | `./.data/media` | The folder photos are kept in, when there's no bucket |
+| `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | | A private bucket to keep photos in instead. All four or none. See "Keeping photos safe" |
+| `S3_REGION` | `auto` | The bucket's region. `auto` suits Cloudflare R2 |
+| `MEDIA_PUBLIC_BASE_URL` | `/media` | The address of a CDN that gets its copies from the app's `/media`, **never** from the bucket: the app checks who may see a photo. A removed photo can stay in a CDN for up to a day. Photos in Today never go through it |
 | `DATABASE_POOL_MAX` | `10` | Connections per app instance |
 | `TRUST_PROXY_HOPS` | `1` | How many proxies (LB/CDN) sit in front of the app; used to read the real client IP for rate limits |
 | `SEED_PASSWORD` | `noelons-demo` | Password for seeded accounts |
