@@ -22,9 +22,9 @@ export const AMOUNT_LABEL: Record<Amount, string> = {
 export const KINDS = ["text", "photos", "links"] as const;
 export type Kind = (typeof KINDS)[number];
 
-export type FeedSettings = Record<Kind | "reposts" | "replies", boolean> & { hiddenWords: string[]; topics: string[] };
+export type FeedSettings = Record<Kind | "today" | "reposts" | "replies", boolean> & { hiddenWords: string[]; topics: string[] };
 
-export const PLAIN_FEED: FeedSettings = { reposts: true, replies: true, text: true, photos: true, links: true, hiddenWords: [], topics: [] };
+export const PLAIN_FEED: FeedSettings = { today: true, reposts: true, replies: true, text: true, photos: true, links: true, hiddenWords: [], topics: [] };
 
 export const MAX_TOPICS = 50;
 export const MAX_HIDDEN_WORDS = 100;
@@ -80,7 +80,7 @@ export type LimitedPerson = { username: string; amount: Amount };
 
 /** `clubs` are the names of the clubs whose posts they let in. */
 export const isPlainFeed = (s: FeedSettings, people: LimitedPerson[], clubs: string[]) =>
-  s.reposts && s.replies && KINDS.every((k) => s[k]) && !s.hiddenWords.length && !s.topics.length && !people.length && !clubs.length;
+  s.today && s.reposts && s.replies && KINDS.every((k) => s[k]) && !s.hiddenWords.length && !s.topics.length && !people.length && !clubs.length;
 
 /** The rules behind someone's Home right now, one plain sentence each. */
 export function describeFeed(s: FeedSettings, people: LimitedPerson[], clubs: string[]): string[] {
@@ -89,6 +89,7 @@ export function describeFeed(s: FeedSettings, people: LimitedPerson[], clubs: st
     ...(s.topics.length ? [`anything tagged ${some(s.topics.map((t) => `#${t}`), "or")}`] : []),
   ];
   const out = [`Posts from people you follow, ${extra.length ? `plus ${extra.join(", and ")}` : "and nothing else"}.`];
+  out.push(s.today ? "A row at the top for what they put in Today, which is gone after 24 hours." : "No row for Today.");
   const left = [
     ...(s.reposts ? [] : ["reposts"]),
     ...(s.replies ? [] : ["replies"]),

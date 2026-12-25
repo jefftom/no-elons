@@ -2,7 +2,7 @@
 import { and, eq, ne, or, sql } from "drizzle-orm";
 import { firstError, passwordChangeSchema, profileSchema, signupSchema } from "@/lib/validation";
 import { db, type Executor } from "../db";
-import { emailTokens, postMedia, posts, sessions, users } from "../db/schema";
+import { emailTokens, postMedia, posts, sessions, todayPosts, users } from "../db/schema";
 import { dummyPasswordHash, hashPassword, verifyPassword } from "../auth/password";
 import { AppError, isUniqueViolation } from "../errors";
 import { deleteBlobs, storeAvatar, storeBanner } from "../media";
@@ -154,6 +154,7 @@ export async function deleteAccount(userId: string, confirmUsername: string, pas
     .from(postMedia)
     .innerJoin(posts, eq(posts.id, postMedia.postId))
     .where(eq(posts.authorId, userId));
+  const today = await db.select({ key: todayPosts.photoKey }).from(todayPosts).where(eq(todayPosts.authorId, userId));
 
   await db.transaction(async (tx) => {
     // Keep other people's counters honest before the cascade wipes the edges.
@@ -199,5 +200,5 @@ export async function deleteAccount(userId: string, confirmUsername: string, pas
     await dropGuests(tx, sql`g.user_id = ${userId}`);
     await tx.delete(users).where(eq(users.id, userId));
   });
-  await deleteBlobs([user.avatarKey, user.bannerKey, ...media.flatMap((m) => [m.a, m.b])]);
+  await deleteBlobs([user.avatarKey, user.bannerKey, ...media.flatMap((m) => [m.a, m.b]), ...today.map((t) => t.key)]);
 }

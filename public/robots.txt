@@ -3,4 +3,5 @@ Allow: /
 Disallow: /settings
 Disallow: /admin
 Disallow: /compose
+Disallow: /today
 Disallow: /api/

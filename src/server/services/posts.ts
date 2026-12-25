@@ -98,6 +98,13 @@ async function clearTextIndex(tx: Executor, postId: string) {
   await tx.delete(mentions).where(eq(mentions.postId, postId));
 }
 
+/** The rules about who can share anything at all. */
+export async function requireAuthor(authorId: string): Promise<void> {
+  const [author] = await db.select().from(users).where(eq(users.id, authorId));
+  if (!author || author.suspendedAt) throw new AppError("Your account can't post right now.", "forbidden");
+  if (mustConfirmEmail(author)) throw new AppError("Confirm your email address before posting.", "forbidden");
+}
+
 export async function createPost(
   authorId: string,
   input: NewPostInput,
@@ -120,9 +127,7 @@ export async function createPost(
     return alt.data;
   });
 
-  const [author] = await db.select().from(users).where(eq(users.id, authorId));
-  if (!author || author.suspendedAt) throw new AppError("Your account can't post right now.", "forbidden");
-  if (mustConfirmEmail(author)) throw new AppError("Confirm your email address before posting.", "forbidden");
+  await requireAuthor(authorId);
 
   let parent: PostRow | null = null;
   if (input.replyToId) {

@@ -26,7 +26,7 @@ export default async function TransparencyPage({ searchParams }: { searchParams:
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[
             { label: "Reports (30d)", n: stats.reportsReceived },
-            { label: "Posts removed", n: stats.byAction.remove_post ?? 0 },
+            { label: "Posts removed", n: (stats.byAction.remove_post ?? 0) + (stats.byAction.remove_today ?? 0) },
             { label: "Suspensions", n: stats.byAction.suspend_user ?? 0 },
             { label: "Dismissed", n: stats.byAction.dismiss_report ?? 0 },
           ].map((s) => (

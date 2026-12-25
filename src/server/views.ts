@@ -4,6 +4,7 @@
  * served from a JSON API or ActivityPub later.
  */
 import type { Amount, Why } from "@/lib/feed-settings";
+import type { Paper } from "@/lib/today";
 import type { linkPreviews, users } from "./db/schema";
 import { mediaUrl } from "./storage";
 
@@ -80,6 +81,24 @@ export type EventView = {
   /** You said you're going. */
   going: boolean;
 };
+
+/** Something in Today. Only its author ever hears about hearts, so there's no count to show. */
+export type TodayItem = {
+  id: string;
+  body: string;
+  contentWarning: string | null;
+  photo: { url: string; width: number; height: number; color: string; alt: string } | null;
+  /** What the words are on when there's no photo. */
+  paper: Paper;
+  createdAt: Date;
+  expiresAt: Date;
+  /** The rule moderators removed it for. Nobody but its author finds one of these. */
+  removedFor: string | null;
+  liked: boolean;
+};
+
+/** What one person has in Today, oldest first. */
+export type TodayPerson = { person: UserSummary; items: TodayItem[] };
 
 export type PostState = "ok" | "deleted" | "removed" | "unavailable";
 

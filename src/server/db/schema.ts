@@ -35,6 +35,7 @@ import {
 import type { ClubRole } from "../../lib/clubs";
 import type { Amount } from "../../lib/feed-settings";
 import { uuidv7 } from "../../lib/ids";
+import type { Paper } from "../../lib/today";
 
 const tsvector = customType<{ data: string }>({
   dataType() {
@@ -344,6 +345,57 @@ export const eventGuests = pgTable(
   (t) => [primaryKey({ columns: [t.postId, t.userId] }), index("event_guests_user_idx").on(t.userId)],
 );
 
+/**
+ * "Today": a photo or a few words that everyone stops seeing after 24 hours.
+ * These aren't posts on purpose. Nothing that reads `posts` (feeds, search,
+ * hashtags, RSS) can show one, so nothing has to remember to leave them out.
+ * Rows and photos are erased once they've expired (services/today.ts).
+ */
+export const todayPosts = pgTable(
+  "today_posts",
+  {
+    id: id(),
+    authorId: uuid("author_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    body: text("body").notNull().default(""),
+    contentWarning: text("content_warning"),
+    /** What the words are on when there's no photo. */
+    paper: text("paper").$type<Paper>().notNull(),
+    photoKey: text("photo_key"),
+    photoWidth: integer("photo_width"),
+    photoHeight: integer("photo_height"),
+    photoColor: text("photo_color"),
+    altText: text("alt_text").notNull().default(""),
+    /** From this moment nobody sees it. Its author deleting it brings this forward. */
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    removedAt: timestamp("removed_at", { withTimezone: true }),
+    removalRule: text("removal_rule"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("today_posts_author_idx").on(t.authorId, newest(t.id)),
+    index("today_posts_expires_idx").on(t.expiresAt),
+    // The /media route checks who may see a photo before serving it.
+    index("today_posts_photo_key_idx").on(t.photoKey).where(sql`photo_key is not null`),
+  ],
+);
+
+/** Hearts. Only the author hears about them, and nobody gets a number. */
+export const todayLikes = pgTable(
+  "today_likes",
+  {
+    todayId: uuid("today_id")
+      .notNull()
+      .references(() => todayPosts.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.todayId, t.userId] }), index("today_likes_user_idx").on(t.userId)],
+);
+
 export const postMedia = pgTable(
   "post_media",
   {
@@ -456,6 +508,8 @@ export const feedSettings = pgTable("feed_settings", {
   userId: uuid("user_id")
     .primaryKey()
     .references(() => users.id, { onDelete: "cascade" }),
+  /** The row at the top for what people put in Today. */
+  today: boolean("today").notNull().default(true),
   reposts: boolean("reposts").notNull().default(true),
   replies: boolean("replies").notNull().default(true),
   text: boolean("text").notNull().default(true),
@@ -556,6 +610,8 @@ export const notificationType = pgEnum("notification_type", [
   "follow",
   "event_change",
   "event_cancel",
+  "today_like",
+  "today_mention",
 ]);
 
 export const notifications = pgTable(
@@ -571,6 +627,8 @@ export const notifications = pgTable(
     type: notificationType("type").notNull(),
     /** The post the notification is about (the liked post, the reply, ...). */
     postId: uuid("post_id").references(() => posts.id, { onDelete: "cascade" }),
+    /** Or what it's about in Today. The news goes when that does. */
+    todayId: uuid("today_id").references(() => todayPosts.id, { onDelete: "cascade" }),
     createdAt: createdAt(),
     readAt: timestamp("read_at", { withTimezone: true }),
   },
@@ -579,6 +637,7 @@ export const notifications = pgTable(
     index("notifications_unread_idx")
       .on(t.recipientId)
       .where(sql`read_at is null`),
+    index("notifications_today_idx").on(t.todayId).where(sql`today_id is not null`),
   ],
 );
 
@@ -620,6 +679,8 @@ export const reports = pgTable(
     id: id(),
     reporterId: uuid("reporter_id").references(() => users.id, { onDelete: "set null" }),
     postId: uuid("post_id").references(() => posts.id, { onDelete: "cascade" }),
+    /** Something in Today. It isn't erased while this report is open. */
+    todayId: uuid("today_id").references(() => todayPosts.id, { onDelete: "set null" }),
     /** Set when the club itself was reported. The subject is then its owner. */
     clubId: uuid("club_id").references(() => clubs.id, { onDelete: "cascade" }),
     subjectUserId: uuid("subject_user_id")
@@ -638,6 +699,7 @@ export const reports = pgTable(
   (t) => [
     index("reports_queue_idx").on(t.status, t.priority, t.id),
     index("reports_post_idx").on(t.postId),
+    index("reports_today_idx").on(t.todayId).where(sql`today_id is not null`),
   ],
 );
 
@@ -652,6 +714,8 @@ export const moderationActionType = pgEnum("moderation_action_type", [
   "change_signups",
   "remove_club",
   "restore_club",
+  "remove_today",
+  "restore_today",
   // From here on: done by a club's own mods, in their own club.
   "club_take_out_post",
   "club_put_back_post",

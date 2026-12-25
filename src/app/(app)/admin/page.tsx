@@ -9,7 +9,8 @@ import { requireModerator } from "@/server/auth/viewer";
 import { openReports } from "@/server/services/moderation";
 import { getSignupMode } from "@/server/services/signups";
 import { ruleTitle } from "@/lib/rules";
-import { DismissForm, RemoveClubForm, RemovePostForm, SuspendForm } from "./mod-forms";
+import { DismissForm, RemoveClubForm, RemovePostForm, RemoveTodayForm, SuspendForm } from "./mod-forms";
+import { ReportedToday } from "./reported-today";
 import { SignupModeForm } from "./signup-mode-form";
 
 export const metadata = { title: "Moderation" };
@@ -62,6 +63,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   ))}
                 </div>
               ) : null}
+              {r.today ? (
+                <div className="mt-2">
+                  <ReportedToday today={r.today} />
+                </div>
+              ) : null}
               {r.post ? (
                 <div className="mt-2">
                   {r.post.state === "removed" ? <p className="text-xs font-bold text-danger">Already removed</p> : null}
@@ -74,6 +80,14 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                     <summary className="cursor-pointer px-3 py-2 text-sm font-semibold text-danger">Remove this post…</summary>
                     <div className="px-3 pb-3">
                       <RemovePostForm postId={r.post.id} defaultRule={r.rule} />
+                    </div>
+                  </details>
+                ) : null}
+                {r.today && r.today.state !== "removed" ? (
+                  <details className="rounded-xl border border-line">
+                    <summary className="cursor-pointer px-3 py-2 text-sm font-semibold text-danger">Remove this from Today…</summary>
+                    <div className="px-3 pb-3">
+                      <RemoveTodayForm todayId={r.today.item.id} defaultRule={r.rule} />
                     </div>
                   </details>
                 ) : null}

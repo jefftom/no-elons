@@ -36,6 +36,8 @@ Start with `docs/ARCHITECTURE.md` (system design) and `docs/PRODUCT.md` (what we
   out what its mods took out (`taken_out_at`). See "Clubs" in the architecture doc.
 - An event is a club post with a row in `events`. Who's going is only for the club's members (`eventGuestList`). Anything that
   parts someone from a club or a person must take them off the events too (`services/event-rows.ts`).
+- What's in Today (`services/today.ts`) isn't a post and must never turn up where posts do. Read it with `up()` or `shownTo()`, so
+  nothing outlives its 24 hours, and don't record who looked at what. See "Today" in the architecture doc.
 - Moderation actions must write to `moderation_actions` (the public log). That includes what club mods do in their own clubs.
 - Rule codes in `src/lib/rules.ts` are stable ids — append, never renumber or rename.
 - Likes and bookmarks are private to their owner.

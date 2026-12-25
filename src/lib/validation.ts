@@ -67,6 +67,12 @@ export const postBodySchema = z
   .transform(normalizeBody)
   .refine((v) => charCount(v) <= LIMITS.postChars, `Posts are ${LIMITS.postChars} characters max.`);
 
+export const todayBodySchema = z
+  .string()
+  .transform(normalizeBody)
+  .refine((v) => charCount(v) <= LIMITS.todayChars, `Keep it to ${LIMITS.todayChars} characters.`)
+  .refine((v) => v.split("\n").length <= LIMITS.todayLines, `Keep it to ${LIMITS.todayLines} lines, so it fits on one screen.`);
+
 export const contentWarningSchema = z
   .string()
   .trim()

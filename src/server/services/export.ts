@@ -3,9 +3,9 @@
  * everything a member has created. Format version lets importers (including
  * a future ActivityPub migration tool) evolve safely.
  */
-import { asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, sql } from "drizzle-orm";
 import { db } from "../db";
-import { blocks, bookmarks, clubs, eventGuests, events, follows, invites, likes, listMembers, lists, mutes, postMedia, postRevisions, posts, users } from "../db/schema";
+import { blocks, bookmarks, clubs, eventGuests, events, follows, invites, likes, listMembers, lists, mutes, postMedia, postRevisions, posts, todayLikes, todayPosts, users } from "../db/schema";
 import { mediaUrl } from "../storage";
 import { clubsOf } from "./clubs";
 import { eventRevision } from "./event-rows";
@@ -36,7 +36,7 @@ export async function exportUserData(userId: string, origin: string) {
   ]);
   const clubIds = [...new Set(live.map((p) => p.clubId).filter((x): x is string => !!x))];
   const clubPosts = live.filter((p) => p.clubId).map((p) => p.id);
-  const [homeFeed, seenLess, inviter, myInvites, myClubs, postedIn, myEvents, goingTo] = await Promise.all([
+  const [homeFeed, seenLess, inviter, myInvites, myClubs, postedIn, myEvents, goingTo, myToday, likedToday] = await Promise.all([
     getFeedSettings(userId),
     limitedPeople(userId),
     invitedBy(userId),
@@ -45,6 +45,8 @@ export async function exportUserData(userId: string, origin: string) {
     clubIds.length ? db.select({ id: clubs.id, handle: clubs.handle }).from(clubs).where(inArray(clubs.id, clubIds)) : [],
     clubPosts.length ? db.select().from(events).where(inArray(events.postId, clubPosts)) : [],
     db.select({ event: events, at: eventGuests.createdAt }).from(eventGuests).innerJoin(events, eq(events.postId, eventGuests.postId)).where(eq(eventGuests.userId, userId)).orderBy(asc(events.startsAt)),
+    db.select().from(todayPosts).where(and(eq(todayPosts.authorId, userId), gt(todayPosts.expiresAt, sql`now()`))).orderBy(asc(todayPosts.id)),
+    db.select({ id: todayLikes.todayId, at: todayLikes.createdAt }).from(todayLikes).where(eq(todayLikes.userId, userId)).orderBy(desc(todayLikes.todayId)),
   ]);
   const eventOf = new Map(myEvents.map((e) => [e.postId, { ...eventRevision(e), cancelledAt: e.cancelledAt?.toISOString() ?? null }]));
   const clubHandle = new Map(postedIn.map((c) => [c.id, c.handle]));
@@ -88,6 +90,17 @@ export async function exportUserData(userId: string, origin: string) {
       media: media.filter((m) => m.postId === p.id).map((m) => ({ url: abs(m.storageKey), alt: m.altText, width: m.width, height: m.height })),
       previousVersions: revisions.filter((r) => r.postId === p.id).map((r) => ({ body: r.body, contentWarning: r.contentWarning, event: r.event, publishedAt: r.publishedAt.toISOString() })),
     })),
+    // Only what's still up. We don't keep the rest either.
+    today: myToday.map((t) => ({
+      id: t.id,
+      body: t.body,
+      contentWarning: t.contentWarning,
+      photo: t.photoKey ? { url: abs(t.photoKey), alt: t.altText, width: t.photoWidth, height: t.photoHeight } : null,
+      createdAt: t.createdAt.toISOString(),
+      goneAt: t.expiresAt.toISOString(),
+      removedByModerators: t.removedAt ? { at: t.removedAt.toISOString(), rule: t.removalRule } : null,
+    })),
+    likedInToday: likedToday.map((l) => ({ id: l.id, at: l.at.toISOString() })),
     likes: myLikes.map((l) => ({ postId: l.postId, at: l.at.toISOString() })),
     bookmarks: myBookmarks.map((b) => ({ postId: b.postId, at: b.at.toISOString() })),
     following: following.map((f) => ({ username: f.username, since: f.at.toISOString() })),

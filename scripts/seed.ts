@@ -21,6 +21,7 @@ import { setGoing } from "../src/server/services/events";
 import { follow } from "../src/server/services/relationships";
 import { createUser } from "../src/server/services/users";
 import { dismissReport, removePost, reportContent, suspendUser } from "../src/server/services/moderation";
+import { addToday, setTodayLike, type NewToday } from "../src/server/services/today";
 import { addListMember, createList } from "../src/server/services/lists";
 import { DAY, fromWallClock, wallClock } from "../src/lib/events";
 import { firstLink } from "../src/lib/links";
@@ -424,6 +425,25 @@ async function main() {
 
   // A club looking after itself, with a reason anyone can read.
   await takeOutPost(ids.lena, P.gh3, "Funny, but there's no photo in it.");
+
+  // ── Today, for the next few hours ──────────────────────────────────────
+  const today: Array<[who: string, hoursAgo: number, what: NewToday]> = [
+    ["sam", 13, { body: "4am. Just me, the ovens and the radio.", photo: await photo("night", 61, 1080, 1620), alt: "A dark sky full of stars over a ridge" }],
+    ["june", 9.5, { body: "Desk today", photo: await photo("sketch", 62, 1080, 1440), alt: "A loose sketch in thick ink lines" }],
+    ["kofi", 8, { body: "Riding the whole Red Line end to end today. @demo bet me I wouldn’t.", paper: "berry" }],
+    ["maya", 7, { body: "Waiting for the light", photo: await photo("mountains", 63, 1080, 1620), alt: "Layered blue mountains before sunrise" }],
+    ["kofi", 6.2, { body: "Stop 14 of 33. A man is playing the accordion. Morale is high.", paper: "ocean" }],
+    ["lena", 5, { body: "A sparrowhawk had lunch in our garden", contentWarning: "Bird of prey with its catch", photo: await photo("forest", 64, 1080, 1440), alt: "Pine trees in mist" }],
+    ["june", 4, { body: "What should I draw tonight? Wrong answers only", paper: "plum" }],
+    ["maya", 3, { body: "Worth it.", photo: await photo("ocean", 65, 1080, 1620), alt: "The sun going down over a calm sea" }],
+    ["kofi", 2, { body: "33 of 33.\n\nI’d like a sandwich.", paper: "coral" }],
+    ["demo", 1.5, { body: "First day trying this. Hello!", paper: "forest" }],
+  ];
+  const T: string[] = [];
+  for (const [who, h, what] of today) T.push(await addToday(ids[who], what, { createdAt: ago(h) }));
+  for (const who of ["maya", "ravi"]) await setTodayLike(ids[who], T[9], true);
+  await setTodayLike(ids.demo, T[8], true);
+  console.log(`  ✓ ${today.length} things in Today`);
 
   // ── A Home someone has tuned ───────────────────────────────────────────
   await followTopic(ids.maya, "transit");

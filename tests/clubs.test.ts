@@ -220,7 +220,7 @@ describe.skipIf(!dbAvailable())("clubs", () => {
     await post(ana, "plain loaf", { clubId: club.id });
     await post(ana, "season finale spoilers", { clubId: club.id });
     await post(cy, "from cy", { clubId: club.id });
-    await saveFeedSettings(bo.id, { reposts: true, replies: true, text: true, photos: true, links: true, hiddenWords: "spoilers" });
+    await saveFeedSettings(bo.id, { today: true, reposts: true, replies: true, text: true, photos: true, links: true, hiddenWords: "spoilers" });
     expect(bodies(await homeFeed(bo.id, null))).toEqual(["from cy", "plain loaf"]);
     await mute(bo.id, cy.id);
     expect(bodies(await homeFeed(bo.id, null))).toEqual(["plain loaf"]);
@@ -230,7 +230,7 @@ describe.skipIf(!dbAvailable())("clubs", () => {
     await post(ana, "today's one");
     // One a day means one, and a club post doesn't use it up.
     expect(bodies(await homeFeed(bo.id, null))).toEqual(["today's one"]);
-    await saveFeedSettings(bo.id, { reposts: true, replies: true, text: false, photos: true, links: true, hiddenWords: "" });
+    await saveFeedSettings(bo.id, { today: true, reposts: true, replies: true, text: false, photos: true, links: true, hiddenWords: "" });
     expect(bodies(await homeFeed(bo.id, null))).toEqual([]);
   });
 

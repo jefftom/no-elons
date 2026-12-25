@@ -22,6 +22,7 @@ export async function saveFeedAction(choices: FeedChoices): Promise<ActionResult
     const viewer = await setup();
     // Arguments come from the browser, so nothing about their types is certain.
     await saveFeedSettings(viewer.id, {
+      today: choices?.today === true,
       reposts: choices?.reposts === true,
       replies: choices?.replies === true,
       text: choices?.text === true,

@@ -27,6 +27,11 @@ const globalForStorage = globalThis as unknown as { __noelonsStorage?: BlobStora
 export const storage: BlobStorage =
   globalForStorage.__noelonsStorage ?? (globalForStorage.__noelonsStorage = new LocalStorage());
 
+/**
+ * Photos in Today are for people who are signed in, so they always come through
+ * our own /media, which checks. A CDN would give one to anyone with its address.
+ */
 export function mediaUrl(key: string | null | undefined): string | null {
-  return key ? storage.url(key) : null;
+  if (!key) return null;
+  return key.startsWith("t/") ? `/media/${key}` : storage.url(key);
 }

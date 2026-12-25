@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarDays, Link2, MapPin } from "lucide-react";
+import { CalendarDays, Hourglass, Link2, MapPin } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { FollowButton } from "@/components/follow-button";
 import { PageHeader } from "@/components/page-header";
@@ -9,9 +9,11 @@ import { RoleBadge } from "@/components/post-card";
 import { PostBody } from "@/components/post-body";
 import { ProfileMenu } from "@/components/profile-menu";
 import { Tabs } from "@/components/tabs";
+import { TodayRing } from "@/components/today/ring";
 import { bannerGradient } from "@/lib/colors";
 import { profileCard } from "@/lib/share";
 import { compactNumber, joinedDate } from "@/lib/time";
+import { newestToday } from "@/server/services/today";
 import { loadProfile } from "./data";
 
 type Props = { children: React.ReactNode; params: Promise<{ username: string }> };
@@ -28,6 +30,7 @@ export default async function ProfileLayout({ children, params }: Props) {
   const { profile, viewer, relationship, hiddenContent } = data;
   const isSelf = viewer?.id === profile.id;
   const base = `/@${profile.username}`;
+  const newest = viewer && !hiddenContent && !relationship.muting ? await newestToday(profile.id) : null;
 
   let websiteLabel = "";
   if (profile.website) {
@@ -49,12 +52,25 @@ export default async function ProfileLayout({ children, params }: Props) {
         />
         <div className="px-4">
           <div className="flex items-start justify-between">
-            <Avatar user={profile} size={134} className="-mt-12 size-24! border-4 border-bg bg-bg sm:-mt-[72px] sm:size-[134px]!" />
+            {newest ? (
+              <div className="-mt-12 rounded-full border-4 border-bg bg-bg sm:-mt-[72px]">
+                <TodayRing person={profile} newest={newest} href={`/today/${profile.username}`} own={isSelf}>
+                  <Avatar user={profile} size={116} className="size-[78px]! sm:size-[116px]!" />
+                </TodayRing>
+              </div>
+            ) : (
+              <Avatar user={profile} size={134} className="-mt-12 size-24! border-4 border-bg bg-bg sm:-mt-[72px] sm:size-[134px]!" />
+            )}
             <div className="mt-3 flex items-center gap-2">
               {isSelf ? (
-                <Link href="/settings" className="btn-outline">
-                  Edit profile
-                </Link>
+                <>
+                  <Link href="/compose/today" className="btn-outline">
+                    <Hourglass size={15} /> Add to Today
+                  </Link>
+                  <Link href="/settings" className="btn-outline">
+                    Edit profile
+                  </Link>
+                </>
               ) : (
                 <>
                   <ProfileMenu

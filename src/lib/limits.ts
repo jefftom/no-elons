@@ -9,6 +9,10 @@ export const LIMITS = {
   displayNameChars: 50,
   locationChars: 40,
   websiteChars: 120,
+  /** In "Today". The lines keep it on one screen, and `todayAtOnce` is how many one person can have up. */
+  todayChars: 200,
+  todayLines: 10,
+  todayAtOnce: 20,
   /** Edits are allowed for this long after posting; every edit is public. */
   editWindowMinutes: 60,
   pageSize: 25,
