@@ -20,7 +20,7 @@ export function EditForm({ postId, body, contentWarning }: { postId: string; bod
         <label htmlFor="body" className="label">
           Post
         </label>
-        <textarea id="body" name="body" defaultValue={body} rows={6} className="input resize-y text-[17px] leading-7" />
+        <textarea dir="auto" id="body" name="body" defaultValue={body} rows={6} className="input resize-y text-[17px] leading-7" />
       </div>
       <FormMessage state={state} />
       <div className="flex justify-end">

@@ -273,6 +273,26 @@ flowchart TB
 - **Chronology is preserved.** The cache holds UUIDv7 ids, and merging sorted id lists keeps strict time order. No
   ranking step exists in the pipeline, by design.
 
+### A Home each member controls
+
+Members choose what goes into their own Home at `/settings/feed`. `lib/feed-settings.ts` defines the choices and puts them
+into words (`describeFeed`), and `homeFeed` applies them. They decide **which** posts get in. The order is always newest
+first.
+
+| Choice | Where it's applied |
+| --- | --- |
+| Reposts, replies, and kinds of post (text, photos, links) | The skeleton query. A repost counts as the kind of post it shares |
+| How much of one person (`follows.amount`): everything, no reposts, or one post a day | The skeleton query. "One a day" is their first post of the UTC day, so what you see doesn't change as they post more |
+| Topics (`topic_follows`): posts with a hashtag, from anyone, but not replies | A second skeleton query, merged by id. It walks `post_hashtags` once per topic, newest first, and stops when it has enough |
+| Hidden words | After hydration, against everything the post shows: text, warning, photo descriptions, link card and quote. If that empties more than half a page, `homeFeed` reads further, up to five times |
+
+- Your own posts always show, and nobody else can see your choices. They're in your data export.
+- Every row carries `why` (a follow, a repost or a topic), which the post's menu shows in a sentence.
+- Measured on 300,000 posts and 300 follows: 7 ms for the plain Home, under 20 ms with any one kind of choice, and about
+  40 ms when hidden words match nearly everything.
+- Indexes for "newest first" must be declared with `newest()` in `schema.ts`. Drizzle's own `.desc()` adds `NULLS LAST`,
+  which can't serve `ORDER BY id DESC`. A test checks for it.
+
 ### Optional feeds (roadmap)
 
 The Charter allows *opt-in* feeds with published rules. Architecturally, a feed is just another skeleton generator:

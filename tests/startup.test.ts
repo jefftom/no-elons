@@ -1,10 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { hashPassword } from "@/server/auth/password";
 import { db } from "@/server/db";
 import { users } from "@/server/db/schema";
 import { databaseReady } from "@/server/health";
-import { checkSettings, DEMO_PASSWORD, isLocalHost } from "@/server/settings";
+import { checkSettings, DEMO_PASSWORD, isLocalHost, siteHost } from "@/server/settings";
 import { staffWithDemoPassword } from "@/server/startup";
 import { dbAvailable, makeUser, truncateAll } from "./helpers";
 
@@ -89,5 +89,16 @@ describe.skipIf(!dbAvailable())("staff who still have the demo password", () => 
     await db.update(users).set({ suspendedAt: new Date() }).where(eq(users.id, suspended.id));
     expect(await staffWithDemoPassword()).toEqual([admin.username]);
     expect(await databaseReady()).toBe(true);
+  });
+});
+
+describe("the site's address on the sign-up form", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("is this site's own, whatever that is", () => {
+    vi.stubEnv("PUBLIC_URL", "https://social.example.org");
+    expect(siteHost()).toBe("social.example.org");
+    vi.stubEnv("PUBLIC_URL", undefined);
+    expect(siteHost()).toBe("localhost:3000");
   });
 });

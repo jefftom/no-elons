@@ -1,7 +1,8 @@
 # NoElons product brief
 
 **One line:** a chronological, photo-friendly social network that nobody owns. It takes the best of old-school Twitter
-and early Instagram, then adds the thing neither had: structural guarantees that no single person can tilt the
+and early Instagram, takes the good parts of Facebook and TikTok without the feed that comes with them, then adds the
+thing none of them had: structural guarantees that no single person can tilt the
 platform.
 
 **Tagline:** *Social media, minus the billionaire.*
@@ -24,7 +25,7 @@ miss it.
 
 | Feature | In NoElons |
 | --- | --- |
-| Chronological home timeline | ✅ The only Home there is. Reply rule included: you see a reply only if you follow who it's replying to. |
+| Chronological home timeline | ✅ Always newest first, and you choose what goes in. Reply rule included: you see a reply only if you follow who it's replying to. |
 | Short posts, quick replies, threads | ✅ 500 characters. Self-threads unroll under the first post. |
 | Retweets and quote tweets | ✅ Reposts and quotes |
 | Hashtags and trends | ✅ Trends ranked by *distinct people*, with the rule printed under the widget |
@@ -44,6 +45,36 @@ miss it.
 | Filters | ⏳ Roadmap: a few tasteful presets, applied server-side so originals are untouched |
 | Stories | ⏳ Roadmap as "Today": 24-hour posts with no view counts and no streaks |
 
+### From Facebook, before the News Feed took over (≈2006–2012)
+
+| Feature | In NoElons |
+| --- | --- |
+| Groups | ⏳ Next: "Clubs". A page, members, its own newest-first timeline, and its own mods and rules |
+| Events | ⏳ With Clubs: a time, a place, who's going, and a reminder |
+| Posting to friends only | ⏳ An audience on each post: everyone, or people you pick |
+| Photo albums | ⏳ Name a set of photos on your profile |
+| Friend suggestions from your contacts | 🚫 We won't read your address book |
+
+### From TikTok, minus the slot machine
+
+| Feature | In NoElons |
+| --- | --- |
+| Short video | ⏳ Up to 60 seconds, with captions. Needs file storage and a background worker first |
+| Full-screen, swipe for the next one | ⏳ "Watch": videos from people and topics you follow, newest first. ✅ Photos already open full screen and swipe |
+| Finding things beyond the people you know | ✅ Follow a topic and its posts join Home, each one saying why it's there |
+| "For You" | 🚫 Nothing guesses what will keep you watching. You set the rules, and you can read them |
+| Endless autoplay | 🚫 Watch ends when you've seen what's new |
+
+### Finding the balance
+
+Today NoElons is mostly old Twitter with a good Instagram grid. To even it out, in this order:
+
+1. ✅ **Your feed, your rules.** A photos-only Home feels like Instagram, a text-only one like Twitter. Members pick.
+2. **Clubs, then events** (Facebook). Built on what's here already: lists, timelines and moderation.
+3. **"Today"** (Instagram): posts that disappear after 24 hours.
+4. **File storage and a background worker.** Not visible to members, but video and events' reminders both need them.
+5. **Short video and Watch** (TikTok).
+
 ### And what else? The NoElons differentiators
 
 These are the reasons to switch rather than just reminders of the good old days. Several ship in the MVP:
@@ -60,8 +91,9 @@ These are the reasons to switch rather than just reminders of the good old days.
    Mastodon and Threads users can follow you and you can move without losing followers.
 6. **Verified means human, not paying.** ⏳ Free verification via domain `rel=me` links, community vouching, or ID only
    if you opt in. Nobody can buy a checkmark.
-7. **Opt-in custom feeds with open rules.** ⏳ Anyone can publish a feed algorithm, and members subscribe explicitly.
-   Home stays chronological forever.
+7. **You control your feed.** ✅ Choose the topics, kinds of post and words in your Home, and how much of each person. The
+   rules are listed in plain words, and every post can say why it's there. ⏳ Next, anyone can publish a feed with open
+   rules, and members subscribe explicitly. Home stays chronological forever.
 8. **Communities ("Clubs").** ⏳ Old-forum energy: topic spaces with their own elected mods and rules, cross-posting
    into your timeline.
 9. **Long-form "Notes".** ⏳ Blog posts that live on your profile and share into the timeline as cards.
@@ -104,6 +136,7 @@ people left their old platform.
 - Grouped notifications with an unread badge
 - Lists
 - Reports, moderator queue, suspensions, public transparency log, the Charter
+- A Home you control: topics, kinds of post, hidden words, and how much of each person
 - Calm mode, JSON export, RSS, account deletion
 - Infinite scroll that keeps your place when you go Back, a "N new posts" pill that never moves the timeline under you,
   and a "You're all caught up" marker
@@ -119,7 +152,7 @@ people left their old platform.
 | **1 (next 6–8 weeks)** | Polish and growth loops | ✅ Infinite scroll, ✅ image lightbox, ✅ link preview cards, ✅ password reset, ✅ email verification, onboarding with starter packs, follow import, Web Push, PWA install |
 | **2** | Open network | ActivityPub federation (follow from Mastodon/Threads), `rel=me` verification, account migration, public read API |
 | **3** | Community | Clubs, Notes (long-form), polls, "Today" (24h posts), appeals flow, elected moderators |
-| **4** | Choice | Opt-in custom feeds marketplace, composable labelers, E2EE DMs, video |
+| **4** | Choice | ✅ A Home you control, opt-in custom feeds marketplace, composable labelers, E2EE DMs, video |
 
 ## Business model (no ads, no data sales)
 

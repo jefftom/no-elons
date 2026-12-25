@@ -4,8 +4,10 @@ import { GET } from "@/app/media/[...key]/route";
 import { getViewer } from "@/server/auth/viewer";
 import { db } from "@/server/db";
 import { users } from "@/server/db/schema";
+import { limitedPeople, setAmount } from "@/server/services/feed-settings";
 import { addListMember, createList, getListMembers } from "@/server/services/lists";
 import { suspendUser, unsuspendUser } from "@/server/services/moderation";
+import { follow } from "@/server/services/relationships";
 import { getUserById, updateProfile } from "@/server/services/users";
 import { storage } from "@/server/storage";
 import { dbAvailable, makeUser, png, truncateAll } from "./helpers";
@@ -53,15 +55,21 @@ describe.skipIf(!dbAvailable())("a suspended account's picture and banner", () =
     for (const key of keys) expect(await load(key, mod.id)).toEqual({ status: 200, cache: "private, no-store" });
   });
 
-  it("aren't shown to someone who has them on a list", async () => {
+  it("aren't shown to someone who picked them, for a list or to see less of", async () => {
     const { mod, member, bad } = await setup();
     const list = await createList(member.id, { name: "Friends", description: "", isPrivate: true });
     await addListMember(member.id, list, bad.username);
-    expect(await getListMembers(list)).toMatchObject([{ displayName: "SLUR name", bio: "SLUR bio", avatarUrl: expect.any(String) }]);
+    await follow(member.id, bad.id);
+    await setAmount(member.id, bad.id, "daily");
+    const before = { displayName: "SLUR name", avatarUrl: expect.any(String) };
+    expect(await getListMembers(list)).toMatchObject([{ ...before, bio: "SLUR bio" }]);
+    expect(await limitedPeople(member.id)).toMatchObject([before]);
 
     await suspendUser(mod.id, bad.id, "hate", "");
-    // Still there, so they can be taken off it.
-    expect(await getListMembers(list)).toMatchObject([{ id: bad.id, username: bad.username, displayName: bad.username, bio: "", avatarUrl: null }]);
+    // Still there, so they can be taken off again.
+    const after = { id: bad.id, username: bad.username, displayName: bad.username, avatarUrl: null };
+    expect(await getListMembers(list)).toMatchObject([{ ...after, bio: "" }]);
+    expect(await limitedPeople(member.id)).toMatchObject([{ ...after, amount: "daily" }]);
   });
 
   it("only load while someone is using them", async () => {

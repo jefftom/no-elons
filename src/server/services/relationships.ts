@@ -5,6 +5,7 @@
  * break any follow in both directions. Mutes are one-way and silent.
  */
 import { and, desc, eq, gt, inArray, isNull, lt, notInArray, or, sql } from "drizzle-orm";
+import type { Amount } from "@/lib/feed-settings";
 import { uuidv7 } from "@/lib/ids";
 import { db, type Executor } from "../db";
 import { blocks, follows, mutes, notifications, users } from "../db/schema";
@@ -39,7 +40,7 @@ export async function isBlockedEitherWay(a: string, b: string, exec: Executor = 
 }
 
 export async function getRelationship(viewerId: string | null, targetId: string): Promise<Relationship> {
-  const none = { following: false, followedBy: false, blocking: false, blockedBy: false, muting: false };
+  const none = { following: false, followedBy: false, blocking: false, blockedBy: false, muting: false, amount: null };
   if (!viewerId || viewerId === targetId) return none;
   const [row] = await db.execute<{
     following: boolean;
@@ -47,13 +48,15 @@ export async function getRelationship(viewerId: string | null, targetId: string)
     blocking: boolean;
     blocked_by: boolean;
     muting: boolean;
+    amount: Amount | null;
   }>(sql`
     select
       exists(select 1 from follows where follower_id = ${viewerId} and followee_id = ${targetId}) as following,
       exists(select 1 from follows where follower_id = ${targetId} and followee_id = ${viewerId}) as followed_by,
       exists(select 1 from blocks where blocker_id = ${viewerId} and blocked_id = ${targetId}) as blocking,
       exists(select 1 from blocks where blocker_id = ${targetId} and blocked_id = ${viewerId}) as blocked_by,
-      exists(select 1 from mutes where muter_id = ${viewerId} and muted_id = ${targetId}) as muting
+      exists(select 1 from mutes where muter_id = ${viewerId} and muted_id = ${targetId}) as muting,
+      (select amount from follows where follower_id = ${viewerId} and followee_id = ${targetId}) as amount
   `);
   return {
     following: row.following,
@@ -61,6 +64,7 @@ export async function getRelationship(viewerId: string | null, targetId: string)
     blocking: row.blocking,
     blockedBy: row.blocked_by,
     muting: row.muting,
+    amount: row.amount,
   };
 }
 

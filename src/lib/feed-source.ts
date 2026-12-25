@@ -6,7 +6,7 @@
  * every permission check happens again in `loadFeed`.
  */
 import { isUuid } from "./ids";
-import { USERNAME_RE } from "./limits";
+import { MAX_TAG_CHARS, USERNAME_RE } from "./limits";
 
 export type FeedSource =
   | { feed: "home" }
@@ -27,7 +27,6 @@ export type AnySource = FeedSource | GridSource;
 export type LiveSource = Extract<FeedSource, { feed: "home" | "everyone" }>;
 
 export const MAX_QUERY_CHARS = 200;
-export const MAX_TAG_CHARS = 64;
 
 export function feedQuery(source: AnySource): string {
   return new URLSearchParams(source).toString();

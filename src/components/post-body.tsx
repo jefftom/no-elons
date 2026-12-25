@@ -5,7 +5,7 @@ import { tokenize } from "@/lib/text";
 export function PostBody({ body, className = "" }: { body: string; className?: string }) {
   if (!body) return null;
   return (
-    <div className={`post-text ${className}`}>
+    <div dir="auto" className={`post-text ${className}`}>
       {tokenize(body).map((t, i) => {
         switch (t.type) {
           case "text":

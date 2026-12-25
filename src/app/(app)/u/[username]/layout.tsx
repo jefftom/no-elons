@@ -61,6 +61,7 @@ export default async function ProfileLayout({ children, params }: Props) {
                     userId={profile.id}
                     username={profile.username}
                     muting={relationship.muting}
+                    amount={relationship.amount}
                     blocking={relationship.blocking}
                     signedIn={!!viewer}
                     isModerator={viewer?.role === "moderator" || viewer?.role === "admin"}

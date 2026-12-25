@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Pin, Repeat2, ShieldCheck } from "lucide-react";
+import { Hash, Pin, Repeat2, ShieldCheck } from "lucide-react";
 import { editWindowOpen } from "@/lib/limits";
 import { ruleTitle } from "@/lib/rules";
 import type { FeedItem, PostView, UserSummary } from "@/server/views";
@@ -42,7 +42,7 @@ function ContentWarning({ warning, children }: { warning: string | null; childre
     <details className="group pointer-events-auto relative mt-1">
       <summary className="flex cursor-pointer items-center gap-2 rounded-xl border border-line bg-surface-2 px-3 py-2 text-sm">
         <span className="rounded-md bg-warn/15 px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-warn">CW</span>
-        <span className="font-semibold">{warning}</span>
+        <span dir="auto" className="font-semibold">{warning}</span>
         <span className="ml-auto text-xs font-semibold text-accent group-open:hidden">Show</span>
         <span className="ml-auto hidden text-xs font-semibold text-accent group-open:inline">Hide</span>
       </summary>
@@ -71,10 +71,10 @@ export function QuoteCard({ quote }: { quote: PostView["quote"] }) {
         </div>
         {quote.contentWarning ? (
           <p className="mt-1.5 pb-3 text-sm text-muted">
-            <span className="font-bold text-warn">CW:</span> {quote.contentWarning}
+            <span className="font-bold text-warn">CW:</span> <bdi>{quote.contentWarning}</bdi>
           </p>
         ) : (
-          <div className="mt-1 line-clamp-6 pb-3 text-[15px] leading-snug">
+          <div dir="auto" className="mt-1 line-clamp-6 pb-3 text-[15px] leading-snug">
             <span className="post-text">{quote.body}</span>
           </div>
         )}
@@ -120,7 +120,7 @@ type CardProps = {
 };
 
 export function PostCard({ item, viewer, variant = "feed", threadLine = false }: CardProps) {
-  const { post, repostedBy, pinned } = item;
+  const { post, repostedBy, pinned, why } = item;
   if (post.state !== "ok") return <Tombstone post={post} />;
 
   const isOwn = viewer?.id === post.author.id;
@@ -134,6 +134,8 @@ export function PostCard({ item, viewer, variant = "feed", threadLine = false }:
       isPinned={!!pinned}
       signedIn={!!viewer}
       isModerator={viewer?.role === "moderator" || viewer?.role === "admin"}
+      why={why}
+      reposter={why && repostedBy ? { id: repostedBy.id, username: repostedBy.username } : undefined}
     />
   );
   const actions = (
@@ -242,6 +244,14 @@ export function PostCard({ item, viewer, variant = "feed", threadLine = false }:
             <Repeat2 size={14} className="shrink-0" />
             <Link href={`/@${repostedBy.username}`} className="pointer-events-auto truncate hover:underline">
               {viewer?.id === repostedBy.id ? "You" : repostedBy.displayName} reposted
+            </Link>
+          </div>
+        ) : null}
+        {why?.kind === "topic" ? (
+          <div className="mb-1 ml-[30px] flex items-center gap-1.5 text-[13px] font-semibold text-muted">
+            <Hash size={14} className="shrink-0" />
+            <Link href={`/tags/${encodeURIComponent(why.tag)}`} className="pointer-events-auto min-w-0 truncate hover:underline">
+              Because you follow #{why.tag}
             </Link>
           </div>
         ) : null}

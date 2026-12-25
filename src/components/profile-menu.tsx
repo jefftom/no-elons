@@ -2,13 +2,16 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Ban, Flag, MoreHorizontal, Rss, Shield, Volume2, VolumeX } from "lucide-react";
+import { Ban, Check, Flag, MoreHorizontal, Rss, Shield, Volume2, VolumeX } from "lucide-react";
+import { setAmountAction } from "@/app/actions/feed";
 import { blockAction, muteAction } from "@/app/actions/social";
+import { AMOUNT_LABEL, AMOUNTS, type Amount } from "@/lib/feed-settings";
 
 export function ProfileMenu({
   userId,
   username,
   muting,
+  amount,
   blocking,
   signedIn,
   isModerator,
@@ -16,6 +19,8 @@ export function ProfileMenu({
   userId: string;
   username: string;
   muting: boolean;
+  /** Null if you don't follow them. */
+  amount: Amount | null;
   blocking: boolean;
   signedIn: boolean;
   isModerator: boolean;
@@ -60,6 +65,16 @@ export function ProfileMenu({
           </a>
           {signedIn ? (
             <>
+              {amount && !muting ? (
+                <div role="group" aria-label={`How much of @${username} to show in Home`} className="my-1 border-y border-line py-1">
+                  <p className="px-3.5 pt-1.5 pb-0.5 text-xs font-bold text-muted">In your Home</p>
+                  {AMOUNTS.map((a) => (
+                    <button key={a} type="button" aria-pressed={a === amount} className={item} onClick={() => run(null, () => setAmountAction(userId, a))}>
+                      <Check size={16} className={a === amount ? "text-accent" : "invisible"} /> {AMOUNT_LABEL[a]}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
               <button type="button" className={item} onClick={() => run(null, () => muteAction(userId, !muting))}>
                 {muting ? <Volume2 size={16} /> : <VolumeX size={16} />} {muting ? "Unmute" : "Mute"} @{username}
               </button>

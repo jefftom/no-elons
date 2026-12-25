@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bookmark, Download, Eye, List, LogOut, ScrollText, Shield, UserPlus } from "lucide-react";
+import { Bookmark, Download, Eye, List, LogOut, ScrollText, Shield, SlidersHorizontal, UserPlus } from "lucide-react";
 import { logoutAction } from "@/app/actions/auth";
 import { PageHeader } from "@/components/page-header";
 import { setHideCountsAction } from "@/app/actions/settings";
@@ -54,6 +54,12 @@ export default async function SettingsPage() {
       </nav>
       <Section title="Profile" description="This is what people see on your profile.">
         <ProfileForm profile={profile} />
+      </Section>
+
+      <Section title="Your feed" description="Choose what goes into Home: topics, reposts, photos, words you'd rather not see, and how much of each person.">
+        <Link href="/settings/feed" className="btn-outline">
+          <SlidersHorizontal size={16} /> Change what&apos;s in Home
+        </Link>
       </Section>
 
       <Section title="Calm mode" description="Sometimes numbers are the problem.">

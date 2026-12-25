@@ -16,6 +16,7 @@
 import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
+  type ExtraConfigColumn,
   boolean,
   check,
   customType,
@@ -30,6 +31,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { Amount } from "../../lib/feed-settings";
 import { uuidv7 } from "../../lib/ids";
 
 const tsvector = customType<{ data: string }>({
@@ -38,6 +40,8 @@ const tsvector = customType<{ data: string }>({
   },
 });
 
+/** Newest first, exactly as `ORDER BY id DESC` sorts. Drizzle's plain `.desc()` adds NULLS LAST, an order no query asks for. */
+const newest = (column: ExtraConfigColumn) => column.desc().nullsFirst();
 const id = () => uuid("id").primaryKey().$defaultFn(() => uuidv7());
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
@@ -171,7 +175,7 @@ export const linkPreviews = pgTable(
     imageColor: text("image_color"),
     createdAt: createdAt(),
   },
-  (t) => [index("link_previews_url_idx").on(t.url, t.id.desc()), index("link_previews_image_key_idx").on(t.imageKey)],
+  (t) => [index("link_previews_url_idx").on(t.url, newest(t.id)), index("link_previews_image_key_idx").on(t.imageKey)],
 );
 
 export const posts = pgTable(
@@ -204,15 +208,15 @@ export const posts = pgTable(
     search: tsvector("search").generatedAlwaysAs(sql`to_tsvector('simple', coalesce(body, '') || ' ' || coalesce(content_warning, ''))`),
   },
   (t) => [
-    index("posts_author_idx").on(t.authorId, t.id.desc()),
+    index("posts_author_idx").on(t.authorId, newest(t.id)),
     index("posts_reply_to_idx").on(t.replyToId, t.id),
     index("posts_quote_of_idx").on(t.quoteOfId),
     index("posts_link_preview_idx").on(t.linkPreviewId).where(sql`link_preview_id is not null`),
     index("posts_live_idx")
-      .on(t.id.desc())
+      .on(newest(t.id))
       .where(sql`deleted_at is null and removed_at is null`),
     index("posts_photos_idx")
-      .on(t.id.desc())
+      .on(newest(t.id))
       .where(sql`media_count > 0 and repost_of_id is null and deleted_at is null and removed_at is null`),
     uniqueIndex("posts_one_repost_per_user_uq")
       .on(t.authorId, t.repostOfId)
@@ -277,7 +281,7 @@ export const likes = pgTable(
   },
   (t) => [
     uniqueIndex("likes_user_post_uq").on(t.userId, t.postId),
-    index("likes_user_idx").on(t.userId, t.id.desc()),
+    index("likes_user_idx").on(t.userId, newest(t.id)),
     index("likes_post_idx").on(t.postId),
   ],
 );
@@ -296,7 +300,7 @@ export const bookmarks = pgTable(
   },
   (t) => [
     uniqueIndex("bookmarks_user_post_uq").on(t.userId, t.postId),
-    index("bookmarks_user_idx").on(t.userId, t.id.desc()),
+    index("bookmarks_user_idx").on(t.userId, newest(t.id)),
   ],
 );
 
@@ -310,14 +314,47 @@ export const follows = pgTable(
     followeeId: uuid("followee_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
+    /** How much of them the follower wants in Home (see lib/feed-settings.ts). Private to the follower. */
+    amount: text("amount").$type<Amount>().notNull().default("all"),
     createdAt: createdAt(),
   },
   (t) => [
     uniqueIndex("follows_pair_uq").on(t.followerId, t.followeeId),
-    index("follows_followee_idx").on(t.followeeId, t.id.desc()),
-    index("follows_follower_idx").on(t.followerId, t.id.desc()),
+    index("follows_followee_idx").on(t.followeeId, newest(t.id)),
+    index("follows_follower_idx").on(t.followerId, newest(t.id)),
     check("follows_not_self", sql`follower_id <> followee_id`),
+    check("follows_amount", sql`amount in ('all', 'no_reposts', 'daily')`),
   ],
+);
+
+/** What someone wants in their own Home. No row means the plain one: everything from the people they follow. */
+export const feedSettings = pgTable("feed_settings", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  reposts: boolean("reposts").notNull().default(true),
+  replies: boolean("replies").notNull().default(true),
+  text: boolean("text").notNull().default(true),
+  photos: boolean("photos").notNull().default(true),
+  links: boolean("links").notNull().default(true),
+  hiddenWords: text("hidden_words")
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
+});
+
+/** Hashtags whose posts someone wants in Home, whoever wrote them. */
+export const topicFollows = pgTable(
+  "topic_follows",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** Lower-cased, without the leading "#", like post_hashtags.tag. */
+    tag: text("tag").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.tag] })],
 );
 
 export const blocks = pgTable(
@@ -368,7 +405,7 @@ export const postHashtags = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.postId, t.tag] }),
-    index("post_hashtags_tag_idx").on(t.tag, t.postId.desc()),
+    index("post_hashtags_tag_idx").on(t.tag, newest(t.postId)),
     index("post_hashtags_created_idx").on(t.createdAt),
   ],
 );
@@ -412,7 +449,7 @@ export const notifications = pgTable(
     readAt: timestamp("read_at", { withTimezone: true }),
   },
   (t) => [
-    index("notifications_recipient_idx").on(t.recipientId, t.id.desc()),
+    index("notifications_recipient_idx").on(t.recipientId, newest(t.id)),
     index("notifications_unread_idx")
       .on(t.recipientId)
       .where(sql`read_at is null`),
@@ -432,7 +469,7 @@ export const lists = pgTable(
     memberCount: integer("member_count").notNull().default(0),
     createdAt: createdAt(),
   },
-  (t) => [index("lists_owner_idx").on(t.ownerId, t.id.desc())],
+  (t) => [index("lists_owner_idx").on(t.ownerId, newest(t.id))],
 );
 
 export const listMembers = pgTable(
@@ -506,5 +543,5 @@ export const moderationActions = pgTable(
     publicNote: text("public_note").notNull().default(""),
     createdAt: createdAt(),
   },
-  (t) => [index("moderation_actions_created_idx").on(t.id.desc())],
+  (t) => [index("moderation_actions_created_idx").on(newest(t.id))],
 );

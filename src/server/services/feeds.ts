@@ -10,13 +10,16 @@
  * Every feed is strictly reverse-chronological. That's a product promise
  * (see the Charter), not an implementation shortcut.
  */
-import { and, asc, desc, eq, gt, inArray, isNull, lt, notInArray, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gt, inArray, isNull, lt, not, notInArray, or, sql, type SQL } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+import { KINDS, mentionsAny, type Amount, type FeedSettings, type Kind } from "@/lib/feed-settings";
 import type { FeedSource, GridSource, LiveSource } from "@/lib/feed-source";
 import { LIMITS } from "@/lib/limits";
 import { db } from "../db";
-import { bookmarks, follows, likes, listMembers, postHashtags, posts, users } from "../db/schema";
+import { bookmarks, follows, likes, listMembers, postHashtags, posts, topicFollows, users } from "../db/schema";
 import { AppError } from "../errors";
 import type { FeedItem, FeedPage, PostView, ProfileView, UserSummary } from "../views";
+import { getAmounts, getFeedSettings } from "./feed-settings";
 import { assembleFeed, hydratePosts, type SkeletonRow } from "./hydration";
 import { getList } from "./lists";
 import { getRelationship, hiddenAuthorIds, profileContentHidden } from "./relationships";
@@ -43,37 +46,173 @@ async function page(
 /** `since` keeps only posts newer than an id: "what's new above the post I'm looking at?" */
 type FeedOptions = { since?: string };
 
-/** Home: you + everyone you follow, posts and reposts, newest first. */
+/** How many pages of rows Home reads to fill one page, when hidden words keep taking posts out. */
+const MAX_HOME_READS = 5;
+
+/**
+ * Home: you + everyone you follow, posts and reposts, newest first, minus what
+ * you chose to leave out and plus the topics you follow (lib/feed-settings.ts).
+ * Your own posts are always in it. Settings pick posts; they never reorder them.
+ */
 export async function homeFeed(
   viewerId: string,
   cursor: string | null,
   limit: number = LIMITS.pageSize,
   { since }: FeedOptions = {},
 ): Promise<FeedPage> {
-  const hidden = await hiddenAuthorIds(viewerId);
+  const [hidden, settings, amounts] = await Promise.all([hiddenAuthorIds(viewerId), getFeedSettings(viewerId), getAmounts(viewerId)]);
+  const mentionsHidden = mentionsAny(settings.hiddenWords);
+  const items: FeedItem[] = [];
+  const seen = new Set<string>();
+  let at = cursor;
+
+  for (let read = 0; read < MAX_HOME_READS; read++) {
+    const { rows, tags } = await homeRows(viewerId, { hidden, settings, amounts, cursor: at, since, limit });
+    const slice = rows.slice(0, limit);
+    for (const item of await assembleFeed(slice, viewerId, { hidden })) {
+      const mine = (item.repostedBy ?? item.post.author).id === viewerId;
+      if (seen.has(item.post.id) || (!mine && mentionsHidden(visibleText(item.post)))) continue;
+      if (items.length === limit) return { items, nextCursor: items[limit - 1].key };
+      seen.add(item.post.id);
+      const tag = tags.get(item.key);
+      items.push(mine ? item : { ...item, why: item.repostedBy ? { kind: "repost" } : tag ? { kind: "topic", tag } : { kind: "follow" } });
+    }
+    if (rows.length <= limit) return { items, nextCursor: null };
+    at = slice[limit - 1].id;
+    // Hidden words are checked against finished posts, so a page can come up short. Half a page is plenty.
+    if (!settings.hiddenWords.length || items.length * 2 >= limit) break;
+  }
+  return { items, nextCursor: at };
+}
+
+/** Everything a post shows, for matching hidden words: its text, warning, photo descriptions, link card and quote. */
+function visibleText(post: PostView): string {
+  const quote = post.quote && post.quote !== "unavailable" ? visibleText(post.quote) : "";
+  return [post.body, post.contentWarning, ...post.media.map((m) => m.alt), post.link?.title, post.link?.description, quote].filter(Boolean).join("\n");
+}
+
+const earlier = alias(posts, "earlier");
+const original = alias(posts, "original");
+
+/** Is a post one of these kinds? Undefined (no condition) when they're all wanted. */
+function isKind(p: typeof posts | typeof earlier | typeof original, kinds: Kind[]): SQL | undefined {
+  if (kinds.length === KINDS.length) return undefined;
+  const hasLink = sql`${p.body} ~ 'https?://[^[:space:]<>]'`;
+  const test: Record<Kind, SQL | undefined> = {
+    photos: gt(p.mediaCount, 0),
+    links: and(eq(p.mediaCount, 0), hasLink),
+    text: and(eq(p.mediaCount, 0), not(hasLink)),
+  };
+  return or(...kinds.map((k) => test[k]));
+}
+
+type HomeQuery = {
+  hidden: Set<string>;
+  settings: FeedSettings;
+  amounts: Map<string, Amount>;
+  cursor: string | null;
+  since?: string;
+  limit: number;
+};
+
+/** The newest `limit + 1` rows for Home, and which topic let in the ones that aren't from people you follow. */
+async function homeRows(viewerId: string, { hidden, settings, amounts, cursor, since, limit }: HomeQuery): Promise<{ rows: SkeletonRow[]; tags: Map<string, string> }> {
   const followees = db.select({ id: follows.followeeId }).from(follows).where(eq(follows.followerId, viewerId));
-  const rows = await db
+  const people = (amount: Amount) => [...amounts].filter(([, a]) => a === amount).map(([id]) => id);
+  const daily = people("daily");
+  const noReposts = people("no_reposts");
+  const kinds = KINDS.filter((k) => settings[k]);
+  const window = and(live(), hiddenFilter(hidden), cursor ? lt(posts.id, cursor) : undefined, since ? gt(posts.id, since) : undefined);
+
+  // The author's previous post, which has to be from before today (UTC) for this one to be their first.
+  const previous = db
+    .select({ at: earlier.createdAt })
+    .from(earlier)
+    .where(
+      and(
+        eq(earlier.authorId, posts.authorId),
+        lt(earlier.id, posts.id),
+        isNull(earlier.replyToId),
+        isNull(earlier.repostOfId),
+        isNull(earlier.deletedAt),
+        isNull(earlier.removedAt),
+        isKind(earlier, kinds),
+      ),
+    )
+    .orderBy(desc(earlier.id))
+    .limit(1);
+  const firstOfDay = and(
+    isNull(posts.replyToId),
+    isNull(posts.repostOfId),
+    sql`coalesce(${previous} < date_trunc('day', ${posts.createdAt}, 'UTC'), true)`,
+  );
+  // A repost is whatever kind of post it shares.
+  const shared = db.select({ id: original.id }).from(original).where(and(eq(original.id, posts.repostOfId), isKind(original, kinds)));
+  const ofKind = isKind(posts, kinds) && sql`case when ${posts.repostOfId} is null then ${isKind(posts, kinds)} else ${exists(shared)} end`;
+
+  const fromPeople = db
     .select(skeletonColumns)
     .from(posts)
     .where(
       and(
-        live(),
+        window,
         or(eq(posts.authorId, viewerId), inArray(posts.authorId, followees)),
-        // Old-Twitter reply rule: only show replies when you follow (or are) the person being replied to.
         or(
-          isNull(posts.replyToId),
           eq(posts.authorId, viewerId),
-          eq(posts.replyToAuthorId, viewerId),
-          inArray(posts.replyToAuthorId, followees),
+          and(
+            // Old-Twitter reply rule: only show replies when you follow (or are) the person being replied to.
+            settings.replies
+              ? or(isNull(posts.replyToId), eq(posts.replyToAuthorId, viewerId), inArray(posts.replyToAuthorId, followees))
+              : isNull(posts.replyToId),
+            settings.reposts ? undefined : isNull(posts.repostOfId),
+            noReposts.length ? or(isNull(posts.repostOfId), notInArray(posts.authorId, noReposts)) : undefined,
+            daily.length ? or(notInArray(posts.authorId, daily), firstOfDay) : undefined,
+            ofKind,
+          ),
         ),
-        hiddenFilter(hidden),
-        cursor ? lt(posts.id, cursor) : undefined,
-        since ? gt(posts.id, since) : undefined,
       ),
     )
     .orderBy(desc(posts.id))
     .limit(limit + 1);
-  return page(rows, limit, viewerId, hidden);
+  if (!settings.topics.length) return { rows: await fromPeople, tags: new Map() };
+
+  // Posts, not replies, that carry a topic. Each topic is walked newest first and stops when it has enough.
+  // OFFSET 0 keeps Postgres from flattening that walk, which for a busy topic means loading every post it ever had.
+  const fromTopics = db.execute<{ id: string; author_id: string; tag: string }>(sql`
+    select distinct on (found.id) found.id, found.author_id, found.tag
+    from ${topicFollows}
+    cross join lateral (
+      select ${posts.id} as id, ${posts.authorId} as author_id, ${topicFollows.tag} as tag
+      from (
+        select ${postHashtags.postId} as post_id from ${postHashtags}
+        where ${and(eq(postHashtags.tag, topicFollows.tag), cursor ? lt(postHashtags.postId, cursor) : undefined, since ? gt(postHashtags.postId, since) : undefined)}
+        order by ${postHashtags.postId} desc
+        offset 0
+      ) recent
+      join ${posts} on ${posts.id} = recent.post_id
+      where ${and(
+        window,
+        isNull(posts.replyToId),
+        // "One post a day" from someone means one, whatever it's about.
+        daily.length ? notInArray(posts.authorId, daily) : undefined,
+        isKind(posts, kinds),
+      )}
+      order by recent.post_id desc
+      limit ${limit + 1}
+    ) found
+    where ${topicFollows.userId} = ${viewerId}
+    order by found.id desc, found.tag
+    limit ${limit + 1}
+  `);
+  const [own, tagged] = await Promise.all([fromPeople, fromTopics]);
+  const followed = new Set(own.map((r) => r.id));
+  const extra = tagged.filter((r) => !followed.has(r.id));
+  return {
+    rows: [...own, ...extra.map((r) => ({ id: r.id, authorId: r.author_id, repostOfId: null }))]
+      .sort((a, b) => (a.id < b.id ? 1 : -1))
+      .slice(0, limit + 1),
+    tags: new Map(extra.map((r) => [r.id, r.tag])),
+  };
 }
 
 /** Everyone: the public timeline. Original posts only (no replies, no reposts). */
