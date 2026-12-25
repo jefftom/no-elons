@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Hash, Pin, Repeat2, ShieldCheck, Users } from "lucide-react";
+import { Hash, Pin, Play, Repeat2, ShieldCheck, Users } from "lucide-react";
 import { canChangeEvent, eventState } from "@/lib/events";
 import { editWindowOpen } from "@/lib/limits";
 import { ruleTitle } from "@/lib/rules";
@@ -13,6 +13,7 @@ import { PostBody } from "./post-body";
 import { PostMenu } from "./post-menu";
 import { FullTime, RelativeTime } from "./relative-time";
 import type { ViewerInfo } from "./types";
+import { VideoPlayer } from "./video-player";
 
 export function RoleBadge({ role }: { role: UserSummary["role"] }) {
   if (role === "user") return null;
@@ -104,8 +105,15 @@ export function QuoteCard({ quote }: { quote: PostView["quote"] }) {
       {!quote.contentWarning && quote.media.length ? (
         <div className="-mt-1 grid grid-cols-4 gap-0.5">
           {quote.media.slice(0, 4).map((m) => (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img key={m.id} src={m.thumbUrl} alt={m.alt} className="aspect-square w-full object-cover" style={{ backgroundColor: m.color }} loading="lazy" />
+            <span key={m.id} className="relative">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={m.thumbUrl} alt={m.video ? `Video${m.alt ? `: ${m.alt}` : ""}` : m.alt} className="aspect-square w-full object-cover" style={{ backgroundColor: m.color }} loading="lazy" />
+              {m.video ? (
+                <span className="absolute left-1/2 top-1/2 grid size-9 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/60 text-white">
+                  <Play size={16} fill="currentColor" className="ml-0.5" />
+                </span>
+              ) : null}
+            </span>
           ))}
         </div>
       ) : null}
@@ -172,7 +180,10 @@ export function PostCard({ item, viewer, variant = "feed", threadLine = false }:
       size={variant === "focus" ? "lg" : "md"}
     />
   );
-  const photos = post.media.length ? (
+  const [first] = post.media;
+  const photos = first?.video ? (
+    <VideoPlayer media={{ ...first, video: first.video }} />
+  ) : first ? (
     <MediaGrid
       media={post.media}
       post={{

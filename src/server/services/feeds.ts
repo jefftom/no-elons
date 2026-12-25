@@ -88,10 +88,10 @@ export async function homeFeed(
   return { items, nextCursor: at };
 }
 
-/** Everything a post shows, for matching hidden words: its text, warning, photo descriptions, link card and quote. */
+/** Everything a post shows, for matching hidden words: its text, warning, picture descriptions, captions, link card and quote. */
 function visibleText(post: PostView): string {
   const quote = post.quote && post.quote !== "unavailable" ? visibleText(post.quote) : "";
-  return [post.event?.title, post.event?.place, post.body, post.contentWarning, ...post.media.map((m) => m.alt), post.link?.title, post.link?.description, quote].filter(Boolean).join("\n");
+  return [post.event?.title, post.event?.place, post.body, post.contentWarning, ...post.media.flatMap((m) => [m.alt, ...(m.video?.captions.map((c) => c.text) ?? [])]), post.link?.title, post.link?.description, quote].filter(Boolean).join("\n");
 }
 
 const earlier = alias(posts, "earlier");
@@ -102,7 +102,8 @@ function isKind(p: typeof posts | typeof earlier | typeof original, kinds: Kind[
   if (kinds.length === KINDS.length) return undefined;
   const hasLink = sql`${p.body} ~ 'https?://[^[:space:]<>]'`;
   const test: Record<Kind, SQL | undefined> = {
-    photos: gt(p.mediaCount, 0),
+    photos: and(gt(p.mediaCount, 0), eq(p.hasVideo, false)),
+    videos: eq(p.hasVideo, true),
     links: and(eq(p.mediaCount, 0), hasLink),
     text: and(eq(p.mediaCount, 0), not(hasLink)),
   };
@@ -315,6 +316,7 @@ export async function photosFeed(
       and(
         live(),
         sql`${posts.mediaCount} > 0`,
+        eq(posts.hasVideo, false),
         isNull(posts.repostOfId),
         notInClub(),
         followees && viewerId ? or(eq(posts.authorId, viewerId), inArray(posts.authorId, followees)) : undefined,
@@ -370,6 +372,7 @@ export async function profileGrid(
         live(),
         eq(posts.authorId, profileId),
         sql`${posts.mediaCount} > 0`,
+        eq(posts.hasVideo, false),
         isNull(posts.repostOfId),
         cursor ? lt(posts.id, cursor) : undefined,
       ),

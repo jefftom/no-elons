@@ -87,7 +87,7 @@ export async function exportUserData(userId: string, origin: string) {
       createdAt: p.createdAt.toISOString(),
       editedAt: p.editedAt?.toISOString() ?? null,
       removedByModerators: p.removedAt ? { at: p.removedAt.toISOString(), rule: p.removalRule } : null,
-      media: media.filter((m) => m.postId === p.id).map((m) => ({ url: abs(m.storageKey), alt: m.altText, width: m.width, height: m.height })),
+      media: media.filter((m) => m.postId === p.id).map((m) => ({ url: abs(m.storageKey), alt: m.altText, width: m.width, height: m.height, ...(m.videoKey ? { video: abs(m.videoKey), seconds: (m.videoMs ?? 0) / 1000, captions: m.captions } : {}) })),
       previousVersions: revisions.filter((r) => r.postId === p.id).map((r) => ({ body: r.body, contentWarning: r.contentWarning, event: r.event, publishedAt: r.publishedAt.toISOString() })),
     })),
     // Only what's still up. We don't keep the rest either.

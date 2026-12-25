@@ -95,7 +95,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
                     </Link>
                   ) : n.post ? (
                     <Link href={`/p/${n.post.id}`} className="mt-1 line-clamp-3 block text-[15px] text-muted hover:text-ink">
-                      {n.post.body || (n.post.media.length ? "📷 Photo" : "")}
+                      {n.post.body || (n.post.media[0]?.video ? "🎬 Video" : n.post.media.length ? "📷 Photo" : "")}
                     </Link>
                   ) : n.today ? (
                     <Link href={`/today/${n.today.username}?item=${n.today.id}`} className="mt-1 line-clamp-3 block text-[15px] text-muted hover:text-ink">

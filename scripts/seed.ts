@@ -20,13 +20,17 @@ import { createClub, getClub, joinClub, setClubMod, takeOutPost } from "../src/s
 import { setGoing } from "../src/server/services/events";
 import { follow } from "../src/server/services/relationships";
 import { createUser } from "../src/server/services/users";
+import { addVideoFile } from "../src/server/services/videos";
+import { videoProblem } from "../src/server/video/convert";
 import { dismissReport, removePost, reportContent, suspendUser } from "../src/server/services/moderation";
 import { addToday, setTodayLike, type NewToday } from "../src/server/services/today";
 import { addListMember, createList } from "../src/server/services/lists";
 import { DAY, fromWallClock, wallClock } from "../src/lib/events";
+import { timeCaptions, type CaptionLine } from "../src/lib/captions";
 import { firstLink } from "../src/lib/links";
 import { DEMO_PASSWORD } from "../src/server/settings";
 import { requireLocalDatabase } from "./local-only";
+import { withFilm, type Film } from "./film";
 import { avatarArt, render, rng, SCENES, type SceneName } from "./art";
 
 const PASSWORD = process.env.SEED_PASSWORD ?? DEMO_PASSWORD;
@@ -166,7 +170,7 @@ async function main() {
     author: string,
     hoursAgo: number,
     body: string,
-    opts: { images?: Img[]; cw?: string; replyTo?: string; quote?: string; card?: Card; club?: string; event?: Parameters<typeof createPost>[1]["event"] } = {},
+    opts: { images?: Img[]; film?: Film & { alt: string; captions?: CaptionLine[] }; cw?: string; replyTo?: string; quote?: string; card?: Card; club?: string; event?: Parameters<typeof createPost>[1]["event"] } = {},
   ) => {
     const media = [];
     for (const img of opts.images ?? []) media.push({ data: await photo(img.scene, img.seed, img.w, img.h), alt: img.alt });
@@ -180,6 +184,7 @@ async function main() {
         clubId: opts.club ? clubIds[opts.club] : null,
         event: opts.event,
         media,
+        video: opts.film ? { uploadId: await withFilm(opts.film, (file) => addVideoFile(ids[author], file)), alt: opts.film.alt, captions: timeCaptions(opts.film.captions ?? []) } : null,
       },
       { createdAt: ago(hoursAgo) },
     );
@@ -416,6 +421,31 @@ async function main() {
   await setPinned(ids.noelons, P.welcome, true);
   await setPinned(ids.maya, P.maya4, true);
   console.log(`  ✓ ${likeCount} likes, ${reposts.length} reposts`);
+
+  // ── Videos ─────────────────────────────────────────────────────────────
+  const noVideos = await videoProblem();
+  if (noVideos) {
+    console.log(`  – no videos. ${noVideos} Install it and run this again to see some.`);
+  } else {
+    await post("film_forest", "lena", 24 * 2.2, "One quiet minute in the woods, minus fifty seconds. #birding", {
+      film: { scene: "forest", seed: 640, w: 720, h: 1280, seconds: 9, sound: "wind", alt: "Drifting slowly past pine trees in mist.", captions: [{ from: 600, text: "[Wind in the trees]" }, { from: 5200, text: "[Not one bird, of course]" }] },
+    });
+    await post("film_city", "kofi", 30, "Waiting for the last train home. #transit", {
+      film: { scene: "city", seed: 414, w: 720, h: 1280, seconds: 8, sound: "hum", alt: "A city skyline at night, its lights in the river.", captions: [{ from: 400, text: "It says four minutes." }, { from: 4000, text: "It has said four minutes for a while." }] },
+    });
+    await post("film_sea", "maya", 5.5, "Sound on for this one. #goldenhour", {
+      film: { scene: "ocean", seed: 220, w: 1280, h: 720, seconds: 12, sound: "sea", alt: "The sun low over a calm sea, the camera drifting to the right.", captions: [{ from: 500, text: "[Waves]" }, { from: 6500, text: "[Waves, but further away]" }] },
+    });
+    await post("film_lights", "sam", 3.4, "The lights over the counter at 5am, before anyone's in. No sound, it's just the oven.", {
+      film: { scene: "bokeh", seed: 1212, w: 720, h: 1280, seconds: 7, alt: "Soft, blurred circles of warm light moving slowly." },
+    });
+    await post("film_reeds", "maya", 20, "Same reeds, moving this time.", {
+      club: "golden_hour",
+      film: { scene: "dunes", seed: 616, w: 1080, h: 1080, seconds: 8, sound: "wind", alt: "Golden reeds in low sun.", captions: [{ from: 500, text: "[Wind]" }] },
+    });
+    for (const [who, key] of [["demo", "film_sea"], ["june", "film_sea"], ["lena", "film_sea"], ["priya", "film_city"], ["ravi", "film_city"], ["june", "film_lights"], ["demo", "film_forest"]]) await setLike(ids[who], P[key], true);
+    console.log("  ✓ 5 videos");
+  }
 
   // ── Lists ──────────────────────────────────────────────────────────────
   const photographers = await createList(ids.demo, { name: "Photographers", description: "People whose grids I'd frame.", isPrivate: false });

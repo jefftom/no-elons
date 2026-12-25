@@ -5,6 +5,13 @@ export const LIMITS = {
   mediaPerPost: 4,
   mediaBytes: 10 * 1024 * 1024,
   altTextChars: 1000,
+  /** A post can have one video instead of photos. What's sent can be big: we make it small. */
+  videoSeconds: 60,
+  videoBytes: 200 * 1024 * 1024,
+  /** They're sent in pieces this big, so losing the connection only loses one of them. */
+  videoPieceBytes: 4 * 1024 * 1024,
+  captionLines: 100,
+  captionChars: 120,
   bioChars: 200,
   displayNameChars: 50,
   locationChars: 40,

@@ -63,7 +63,7 @@ export function checkSettings(env: Settings): { problems: string[]; warnings: st
     if (!env.SMTP_URL) warnings.push("SMTP_URL isn't set, so members can't reset a forgotten password, and don't have to confirm their email address.");
     if (bucket && /^http:/.test(env.S3_ENDPOINT ?? "")) warnings.push("S3_ENDPOINT starts with http://, so photos travel to it unencrypted. That's only all right on a private network.");
     if (!bucket && !env.MEDIA_DIR) warnings.push("MEDIA_DIR isn't set, so photos are saved inside the app's own folder. Deploying again may delete them.");
-    else if (!bucket) warnings.push("Photos are only on this server's disk, in MEDIA_DIR. If it breaks, they're gone. Back it up, or keep them in a bucket: see \"Keeping photos safe\" in the README.");
+    else if (!bucket) warnings.push("Photos and videos are only on this server's disk, in MEDIA_DIR. If it breaks, they're gone. Back it up, or keep them in a bucket: see \"Keeping photos and videos safe\" in the README.");
   }
   return { problems, warnings };
 }

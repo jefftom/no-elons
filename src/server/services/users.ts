@@ -10,6 +10,7 @@ import { storeAvatar, storeBanner } from "../media";
 import { toProfileView, type ProfileView } from "../views";
 import { leaveAllClubs } from "./clubs";
 import { dropGuests } from "./event-rows";
+import { unpostedFiles } from "./video-rows";
 
 export type UserRow = typeof users.$inferSelect;
 
@@ -158,12 +159,12 @@ export async function deleteAccount(userId: string, confirmUsername: string, pas
     const [account] = await tx.select({ avatarKey: users.avatarKey, bannerKey: users.bannerKey }).from(users).where(eq(users.id, userId)).for("update");
     if (!account) return;
     const media = await tx
-      .select({ full: postMedia.storageKey, thumb: postMedia.thumbKey })
+      .select({ full: postMedia.storageKey, thumb: postMedia.thumbKey, video: postMedia.videoKey })
       .from(postMedia)
       .innerJoin(posts, eq(posts.id, postMedia.postId))
       .where(eq(posts.authorId, userId));
     const today = await tx.select({ key: todayPosts.photoKey }).from(todayPosts).where(eq(todayPosts.authorId, userId));
-    files.push(account.avatarKey, account.bannerKey, ...media.flatMap((m) => [m.full, m.thumb]), ...today.map((t) => t.key));
+    files.push(account.avatarKey, account.bannerKey, ...media.flatMap((m) => [m.full, m.thumb, m.video]), ...today.map((t) => t.key), ...(await unpostedFiles(tx, userId)));
     await eraseLater(tx, files);
 
     // Keep other people's counters honest before the cascade wipes the edges.

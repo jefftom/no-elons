@@ -12,6 +12,7 @@ The best of old-school Twitter and early Instagram — a chronological timeline,
 
 - **Chronological, always.** Home is the people you follow, newest first. No "For You", no paid reach.
 - **Photos + posts.** Every profile has a Grid tab; there's a global Photos grid; posts take up to 4 photos with alt text.
+- **Short videos.** Up to a minute, with captions. Nothing plays until you press play, and where it was filmed is taken out.
 - **Links look good and stay private.** Posts show a preview card, fetched by the server so linked sites never see who's reading.
 - **Old-school Twitter energy.** Replies & self-threads, reposts & quotes, hashtags & trends, Lists, the public "Everyone" timeline, pinned posts, RSS.
 - **Clubs.** A page, members, a timeline and mods for each thing you're into. Anyone can read one, and you choose which reach your Home.
@@ -31,14 +32,16 @@ Read the thinking behind it:
 
 ## Quick start
 
-Requirements: Node 22+, and Postgres 16 (Docker is easiest).
+Requirements: Node 22+, and Postgres 16 (Docker is easiest). For videos you also need [ffmpeg](https://ffmpeg.org/download.html):
+`brew install ffmpeg` on a Mac, `sudo apt install ffmpeg` on Ubuntu or Debian. Without it everything else works, but some tests
+fail.
 
 ```bash
 docker compose up -d db          # Postgres on :5432 (user/pass/db: noelons)
 cp .env.example .env
 npm install
 npm run db:migrate
-npm run db:seed                  # demo people, photos, threads, clubs, events, a day of Today, moderation history
+npm run db:seed                  # demo people, photos, videos, threads, clubs, events, a day of Today, moderation history
 npm run dev                      # http://localhost:3000
 ```
 
@@ -61,7 +64,8 @@ A production server checks its settings before it starts, and says what's wrong 
 - **`DATABASE_URL`**: a Postgres database with its own password, not the example one.
 - **No demo accounts with staff powers.** Everyone knows their password. Run migrations only, and don't seed.
 
-It also warns you if `SMTP_URL` (outgoing email) is missing, or if photos are only on this server's disk. With `PUBLIC_URL`
+It also warns you if `SMTP_URL` (outgoing email) is missing, if photos are only on this server's disk, or if `ffmpeg` isn't
+installed (the Docker image has it). Set `FFMPEG_PATH` and `FFPROBE_PATH` if it's somewhere unusual. With `PUBLIC_URL`
 on `localhost` it skips the strict checks, so you can try the production build on your own computer.
 
 Then decide who can join. Anyone can at first.
@@ -115,9 +119,9 @@ before inviting more people than that in a day.
 
 Treat the API key like a password: anyone who has it can send email as you. `.env` isn't committed.
 
-### Keeping photos safe
+### Keeping photos and videos safe
 
-Photos start out as files in `MEDIA_DIR`. If that disk breaks, they're gone: we don't keep originals. Before real people post
+Photos and videos start out as files in `MEDIA_DIR`. If that disk breaks, they're gone: we don't keep originals. Before real people post
 theirs, move them to a bucket at a storage service. Any that speaks S3 works. [Cloudflare R2](https://developers.cloudflare.com/r2/)
 is a good first choice: 10 GB is free, and showing photos doesn't cost extra (checked in December 2026). Expect to be asked
 for a payment card.
@@ -193,7 +197,8 @@ docs/               product brief, architecture, ADRs
 | `SMTP_URL` | | Outgoing email, e.g. `smtps://user:password@smtp.example.com`. Any provider works. Without it, development prints emails in the terminal. Production can't reset passwords, and doesn't ask members to confirm their address. Production also needs `PUBLIC_URL`. |
 | `EMAIL_FROM` | `NoElons <no-reply@your-domain>` | Who emails come from. Your provider must allow this address. |
 | `MEDIA_DIR` | `./.data/media` | The folder photos are kept in, when there's no bucket |
-| `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | | A private bucket to keep photos in instead. All four or none. See "Keeping photos safe" |
+| `FFMPEG_PATH`, `FFPROBE_PATH` | `ffmpeg`, `ffprobe` | The programs that convert videos |
+| `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | | A private bucket to keep photos in instead. All four or none. See "Keeping photos and videos safe" |
 | `S3_REGION` | `auto` | The bucket's region. `auto` suits Cloudflare R2 |
 | `MEDIA_PUBLIC_BASE_URL` | `/media` | The address of a CDN that gets its copies from the app's `/media`, **never** from the bucket: the app checks who may see a photo. A removed photo can stay in a CDN for up to a day. Photos in Today never go through it |
 | `DATABASE_POOL_MAX` | `10` | Connections per app instance |

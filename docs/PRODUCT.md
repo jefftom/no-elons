@@ -59,8 +59,8 @@ miss it.
 
 | Feature | In NoElons |
 | --- | --- |
-| Short video | ⏳ Up to 60 seconds, with captions. Needs file storage and a background worker first |
-| Full-screen, swipe for the next one | ⏳ "Watch": videos from people and topics you follow, newest first. ✅ Photos already open full screen and swipe |
+| Short video | ✅ Up to 60 seconds, with captions you write or bring. Where it was filmed is taken out |
+| Full-screen, swipe for the next one | ⏳ "Watch": videos from people you follow, newest first. ✅ Photos already open full screen and swipe |
 | Finding things beyond the people you know | ✅ Follow a topic and its posts join Home, each one saying why it's there |
 | "For You" | 🚫 Nothing guesses what will keep you watching. You set the rules, and you can read them |
 | Endless autoplay | 🚫 Watch ends when you've seen what's new |
@@ -72,9 +72,9 @@ Today NoElons is mostly old Twitter with a good Instagram grid. To even it out, 
 1. ✅ **Your feed, your rules.** A photos-only Home feels like Instagram, a text-only one like Twitter. Members pick.
 2. ✅ **Clubs** (Facebook), and **events** in them. Built on what's here already: lists, timelines and moderation.
 3. ✅ **"Today"** (Instagram): photos and words that are gone after 24 hours.
-4. **File storage** (✅ built, waiting for a storage account) **and a background worker.** Not visible to members, but video needs
-   both, and so do reminders by push or email.
-5. **Short video and Watch** (TikTok).
+4. **File storage** (✅ built, waiting for a storage account). Not visible to members, but videos need the room.
+5. ✅ **Short video** (TikTok). They only play when you press play.
+6. **Watch** (TikTok): the same videos, full screen, one after another, until you've seen what's new.
 
 ### And what else? The NoElons differentiators
 

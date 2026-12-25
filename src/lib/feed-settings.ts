@@ -18,13 +18,13 @@ export const AMOUNT_LABEL: Record<Amount, string> = {
   daily: "One post a day",
 };
 
-/** Kinds of post. A post with photos counts as photos, even if it also has a link. */
-export const KINDS = ["text", "photos", "links"] as const;
+/** Kinds of post. A post with photos or a video counts as that, even if it also has a link. */
+export const KINDS = ["text", "photos", "videos", "links"] as const;
 export type Kind = (typeof KINDS)[number];
 
 export type FeedSettings = Record<Kind | "today" | "reposts" | "replies", boolean> & { hiddenWords: string[]; topics: string[] };
 
-export const PLAIN_FEED: FeedSettings = { today: true, reposts: true, replies: true, text: true, photos: true, links: true, hiddenWords: [], topics: [] };
+export const PLAIN_FEED: FeedSettings = { today: true, reposts: true, replies: true, text: true, photos: true, videos: true, links: true, hiddenWords: [], topics: [] };
 
 export const MAX_TOPICS = 50;
 export const MAX_HIDDEN_WORDS = 100;
@@ -95,6 +95,7 @@ export function describeFeed(s: FeedSettings, people: LimitedPerson[], clubs: st
     ...(s.replies ? [] : ["replies"]),
     ...(s.text ? [] : ["posts that are only text"]),
     ...(s.photos ? [] : ["photos"]),
+    ...(s.videos ? [] : ["videos"]),
     ...(s.links ? [] : ["posts with a link"]),
   ];
   if (left.length) out.push(`No ${list(left, "or")}.`);

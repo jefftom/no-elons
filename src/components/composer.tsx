@@ -4,11 +4,14 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { ImagePlus, TriangleAlert, X } from "lucide-react";
 import { createPostAction } from "@/app/actions/posts";
+import { timeCaptions, type CaptionLine } from "@/lib/captions";
 import { LIMITS } from "@/lib/limits";
 import { Avatar } from "./avatar";
 import { ConfirmEmailPrompt } from "./confirm-email-prompt";
 import { LinkCard, LinkCardLoading } from "./link-card";
 import { useLinkPreview } from "./use-link-preview";
+import { isVideoFile, useVideoUpload } from "./use-video-upload";
+import { VideoAttachment } from "./video-attachment";
 
 type Attachment = { id: string; file: File; url: string; alt: string };
 
@@ -85,6 +88,9 @@ function ComposerForm({
   const [body, setBody] = useState("");
   const [cw, setCw] = useState<string | null>(null);
   const [files, setFiles] = useState<Attachment[]>([]);
+  const video = useVideoUpload();
+  const [videoAlt, setVideoAlt] = useState("");
+  const [captions, setCaptions] = useState<CaptionLine[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [focused, setFocused] = useState(autoFocus);
   const [dragging, setDragging] = useState(false);
@@ -92,13 +98,14 @@ function ComposerForm({
   const fileInput = useRef<HTMLInputElement>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
 
-  // A post shows one attachment, and photos and quotes come first.
-  const preview = useLinkPreview(body, files.length === 0 && !quoteOfId);
+  // A post shows one attachment, and photos, videos and quotes come first.
+  const preview = useLinkPreview(body, files.length === 0 && !video.draft && !quoteOfId);
 
   const count = useMemo(() => graphemes(body.trim()), [body]);
   const over = count > LIMITS.postChars;
-  const canPost = !pending && !over && (body.trim().length > 0 || files.length > 0);
-  const expanded = focused || body.length > 0 || files.length > 0 || cw !== null || !!quoteOfId;
+  const videoReady = video.draft?.phase === "ready";
+  const canPost = !pending && !over && (video.draft ? videoReady : body.trim().length > 0 || files.length > 0);
+  const expanded = focused || body.length > 0 || files.length > 0 || !!video.draft || cw !== null || !!quoteOfId;
 
   // Free preview object URLs if the composer unmounts with attachments still in it.
   const filesRef = useRef(files);
@@ -127,8 +134,15 @@ function ComposerForm({
 
   function addFiles(list: FileList | File[]) {
     setError(null);
+    const film = Array.from(list).find(isVideoFile);
+    if (film) {
+      if (files.length || list.length > 1) return setError("A post can have photos or one video, but not both.");
+      if (video.draft && video.draft.phase !== "failed") return setError("One video per post. Remove this one first.");
+      return addVideo(film);
+    }
     const incoming = Array.from(list).filter((f) => f.type.startsWith("image/"));
     if (!incoming.length) return;
+    if (video.draft) return setError("A post can have photos or one video, but not both.");
     const room = LIMITS.mediaPerPost - files.length;
     if (incoming.length > room) setError(`Up to ${LIMITS.mediaPerPost} photos per post.`);
     const accepted: Attachment[] = [];
@@ -140,6 +154,12 @@ function ComposerForm({
       accepted.push({ id: `${file.name}-${file.size}-${Math.random()}`, file, url: URL.createObjectURL(file), alt: "" });
     }
     setFiles((prev) => [...prev, ...accepted]);
+  }
+
+  function addVideo(file: File) {
+    setVideoAlt("");
+    setCaptions([]);
+    void video.add(file);
   }
 
   function removeFile(id: string) {
@@ -164,6 +184,11 @@ function ComposerForm({
       fd.append("media", f.file);
       fd.append("alt", f.alt);
     }
+    if (video.draft?.id) {
+      fd.set("video", video.draft.id);
+      fd.set("alt", videoAlt);
+      fd.set("captions", JSON.stringify(timeCaptions(captions)));
+    }
     startTransition(async () => {
       const res = await createPostAction(fd);
       if (!res.ok) {
@@ -174,6 +199,9 @@ function ComposerForm({
       setBody("");
       setCw(null);
       setFiles([]);
+      video.clear(true);
+      setVideoAlt("");
+      setCaptions([]);
       preview.reset();
       if (openAfterPost) router.push(`/p/${res.postId}`);
     });
@@ -243,7 +271,7 @@ function ComposerForm({
           className="block w-full resize-none bg-transparent py-2 text-[19px] leading-7 outline-none placeholder:text-muted"
         />
 
-        {introduce && !body && !files.length ? (
+        {introduce && !body && !files.length && !video.draft ? (
           <button type="button" onClick={startIntroduction} className="mb-1 rounded-full bg-accent-soft px-3.5 py-1.5 text-sm font-semibold text-accent hover:underline">
             Say hi with #introductions
           </button>
@@ -278,6 +306,20 @@ function ComposerForm({
           </div>
         ) : null}
 
+        {video.draft ? (
+          <VideoAttachment
+            draft={video.draft}
+            alt={videoAlt}
+            onAlt={setVideoAlt}
+            lines={captions}
+            onLines={setCaptions}
+            onRemove={() => {
+              video.clear();
+              setCaptions([]);
+            }}
+          />
+        ) : null}
+
         {preview.link ? (
           <div className="relative">
             <LinkCard link={preview.link} />
@@ -308,7 +350,7 @@ function ComposerForm({
             <input
               ref={fileInput}
               type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+              accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/*"
               multiple
               hidden
               onChange={(e) => {
@@ -319,10 +361,10 @@ function ComposerForm({
             <button
               type="button"
               onClick={() => fileInput.current?.click()}
-              disabled={files.length >= LIMITS.mediaPerPost}
+              disabled={files.length >= LIMITS.mediaPerPost || (!!video.draft && video.draft.phase !== "failed")}
               className="rounded-full p-2 text-accent hover:bg-accent-soft disabled:opacity-40"
-              aria-label="Add photos"
-              title="Add photos"
+              aria-label="Add photos or a video"
+              title="Add photos or a video"
             >
               <ImagePlus size={20} />
             </button>
@@ -337,7 +379,7 @@ function ComposerForm({
             </button>
             <div className="ml-auto flex items-center gap-3">
               <CharRing count={count} />
-              <button type="submit" disabled={!canPost} className="btn-primary px-5">
+              <button type="submit" disabled={!canPost} title={video.draft && !videoReady ? "Your video isn’t ready yet" : undefined} className="btn-primary px-5">
                 {pending ? "Posting…" : (submitLabel ?? (replyToId ? "Reply" : "Post"))}
               </button>
             </div>

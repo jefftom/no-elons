@@ -101,6 +101,7 @@ export async function hydratePosts(
       height: m.height,
       alt: m.altText,
       color: m.color,
+      video: m.videoKey ? { url: mediaUrl(m.videoKey)!, ms: m.videoMs ?? 0, sound: m.hasSound, captions: m.captions } : null,
     });
     mediaByPost.set(m.postId, list);
   }

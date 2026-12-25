@@ -33,6 +33,13 @@ export async function pretendBucket() {
       if (req.method === "PUT") return res.writeHead(200).end();
       if (req.method === "DELETE") return res.writeHead(204).end();
       if (!file) return fail(404, "NoSuchKey");
+      const [, from, to] = req.headers.range?.match(/^bytes=(\d*)-(\d*)$/) ?? [];
+      if (from || to) {
+        const start = from ? Number(from) : file.length - Number(to);
+        const part = file.subarray(start, from && to ? Number(to) + 1 : undefined);
+        if (!part.length) return fail(416, "InvalidRange");
+        return res.writeHead(206, { "Content-Length": part.length, "Content-Range": `bytes ${start}-${start + part.length - 1}/${file.length}` }).end(part);
+      }
       res.writeHead(200, { "Content-Length": file.length }).end(req.method === "HEAD" ? undefined : file);
     });
   });

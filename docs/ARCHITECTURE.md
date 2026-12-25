@@ -292,7 +292,7 @@ first.
 
 | Choice | Where it's applied |
 | --- | --- |
-| Reposts, replies, and kinds of post (text, photos, links) | The skeleton query. A repost counts as the kind of post it shares |
+| Reposts, replies, and kinds of post (text, photos, videos, links) | The skeleton query. A repost counts as the kind of post it shares |
 | How much of one person (`follows.amount`): everything, no reposts, or one post a day | The skeleton query. "One a day" is their first post of the UTC day, so what you see doesn't change as they post more |
 | Topics (`topic_follows`): posts with a hashtag, from anyone, but not replies | A third, in the same way. It walks `post_hashtags` once per topic, newest first, and stops when it has enough |
 | Clubs (`club_members.in_home`): what's posted in them, but not replies | A second skeleton query, merged by id. It walks each club's timeline, newest first, and stops when it has enough |
@@ -430,8 +430,24 @@ Why it matters:
   (`server/erasure.ts`). What can't be deleted stays in `files_to_erase`, and housekeeping tries again every ten minutes.
 - **A CDN** can go in front of `/media` later (`MEDIA_PUBLIC_BASE_URL`). First, removing a post or suspending someone has
   to tell the CDN to drop its copies, or they stay up for as long as a day.
-- Processing happens synchronously in the request. That's fine for photos (≈100–300 ms). Video will need a job queue
-  and transcoding workers, and the queue goes in at that point.
+- Photos are processed in the request (≈100–300 ms). Videos are converted before the post exists: see below.
+
+### Video
+
+One per post, up to a minute, instead of photos. See [ADR 10](adr/0010-videos-while-you-write.md).
+
+- **Sending.** `POST /api/videos` asks for a place, `PUT /api/videos/[id]?from=` takes 4 MB pieces and answers with how much
+  has arrived, `GET` says how it's getting on, and `DELETE` throws it away. These are routes and not Server Actions, because
+  those run one at a time and can't show progress.
+- **Converting.** `server/video/convert.ts` runs ffmpeg: H.264 and AAC, at most 1280 pixels and 30 frames a second, with
+  nothing left of the original's metadata. Each server does one at a time (`services/videos.ts`).
+- **Posting.** Until then the video is a row in `video_uploads`, and `/media` gives its files only to its author.
+  `claimVideo` moves it to `post_media` in the transaction that makes the post. `storage_key` and `thumb_key` are its cover,
+  so whatever shows a photo can show a video. `posts.has_video` lets feeds tell them apart. The photo grids leave videos out.
+- **Playing.** `/media` streams it from storage and answers `Range`, without which Safari won't play it. Nothing plays until
+  someone presses play. One plays at a time, and it stops when it's scrolled away.
+- **Captions** are lines with times in `post_media.captions`, typed in the composer or read from an `.srt` or `.vtt`. The page
+  turns them into a track for the player. Hidden words are looked for in them too.
 
 ### Link previews
 
@@ -453,7 +469,7 @@ The first link in a post gets a card: title, description, picture, and the site 
   post showed when it was published is what it always shows.
 - **Slow sites don't hold up posting.** The post is saved first. The action then waits up to two seconds for the card
   and lets the rest finish in `after()`.
-- One attachment per post: photos and quotes win over links. Links to NoElons itself don't get a card yet.
+- One attachment per post: photos, videos and quotes win over links. Links to NoElons itself don't get a card yet.
 - Previews no post uses are swept after 48 hours, about once an hour, from the process that fetches them. That moves to
   the job queue when there is one.
 
@@ -594,8 +610,8 @@ log.
   slow to start doesn't.
 - **Health:** `/api/health` says the server is running. `/api/ready` also asks the database, sharing one query between
   callers so that asking a lot can't tie up connections.
-- **Housekeeping:** `src/server/housekeeping.ts`, started from the same file, erases what has expired in Today, and
-  files that couldn't be deleted earlier, when the server starts and every ten minutes after. With several servers, each batch is locked by whoever gets there first. The worker on
+- **Housekeeping:** `src/server/housekeeping.ts`, started from the same file, erases what has expired in Today,
+  videos nobody posted within a day, and files that couldn't be deleted earlier, when the server starts and every ten minutes after. With several servers, each batch is locked by whoever gets there first. The worker on
   the roadmap will take this over.
 - **Backups:** continuous WAL archiving / PITR on the managed Postgres, and a bucket whose provider keeps several
   copies. Restores are drilled quarterly. Backups remember what the app has erased, so give them a limit (say 30 days). That
@@ -607,7 +623,8 @@ log.
   `server.js`. `docker compose --profile full up` runs the whole stack locally. Any container host works (Fly, Render,
   Railway, ECS, k8s).
 - **CI:** GitHub Actions runs typecheck, unit and integration tests against Postgres and a storage server, and a
-  production build on every push.
+  production build on every push. A second job builds the Docker image, starts it and gives it a video
+  (`scripts/try-video.mjs`), because the image has its own ffmpeg.
 
 ---
 

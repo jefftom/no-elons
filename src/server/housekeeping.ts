@@ -1,5 +1,6 @@
 import { sweepFiles } from "./erasure";
 import { sweepToday } from "./services/today";
+import { sweepVideos } from "./services/videos";
 
 const EVERY_MS = 10 * 60_000;
 
@@ -18,6 +19,7 @@ export function startHousekeeping(): void {
     });
   const run = () => {
     void chore("erase what has expired in Today", sweepToday);
+    void chore("erase videos nobody posted", sweepVideos);
     void chore("erase files that are no longer used", sweepFiles);
   };
   run();

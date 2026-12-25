@@ -23,8 +23,8 @@ export async function getFeedSettings(userId: string): Promise<FeedSettings> {
     db.select().from(feedSettings).where(eq(feedSettings.userId, userId)),
     db.select({ tag: topicFollows.tag }).from(topicFollows).where(eq(topicFollows.userId, userId)).orderBy(asc(topicFollows.tag)),
   ]);
-  const { today, reposts, replies, text, photos, links, hiddenWords } = row ?? PLAIN_FEED;
-  return { today, reposts, replies, text, photos, links, hiddenWords, topics: topics.map((t) => t.tag) };
+  const { today, reposts, replies, text, photos, videos, links, hiddenWords } = row ?? PLAIN_FEED;
+  return { today, reposts, replies, text, photos, videos, links, hiddenWords, topics: topics.map((t) => t.tag) };
 }
 
 /** The people someone sees less of, by id. Everyone else they follow is "all". */
@@ -54,12 +54,12 @@ export type FeedChoices = Omit<FeedSettings, "hiddenWords" | "topics"> & {
 };
 
 export async function saveFeedSettings(userId: string, choices: FeedChoices): Promise<void> {
-  const { today, reposts, replies, text, photos, links } = choices;
+  const { today, reposts, replies, text, photos, videos, links } = choices;
   if (!KINDS.some((k) => choices[k])) throw new AppError("Keep at least one kind of post on, or Home will be empty.");
   const hiddenWords = parseHiddenWords(choices.hiddenWords);
   if (hiddenWords.length > MAX_HIDDEN_WORDS) throw new AppError(`You can hide up to ${MAX_HIDDEN_WORDS} words or phrases.`);
   if (hiddenWords.some((w) => charCount(w) > HIDDEN_WORD_CHARS)) throw new AppError(`Hidden words and phrases can be up to ${HIDDEN_WORD_CHARS} characters each.`);
-  const row = { today, reposts, replies, text, photos, links, hiddenWords };
+  const row = { today, reposts, replies, text, photos, videos, links, hiddenWords };
   await db.insert(feedSettings).values({ userId, ...row }).onConflictDoUpdate({ target: feedSettings.userId, set: row });
 }
 

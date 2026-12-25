@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { AwsClient } from "aws4fetch";
 import { BUCKET_SETTINGS } from "../settings";
-import type { BlobStorage } from "./index";
+import { parseRange, type BlobStorage, type OpenFile } from "./index";
 
 export type S3Config = { endpoint: string; bucket: string; region: string; accessKeyId: string; secretAccessKey: string };
 
@@ -59,15 +59,22 @@ export class S3Storage implements BlobStorage {
   }
 
   /** Every operation can safely be repeated, so a bad connection or an overloaded service gets another go. */
-  private async send(method: "GET" | "PUT" | "DELETE" | "HEAD", key: string, init: { headers?: Record<string, string>; body?: Buffer } = {}): Promise<Response> {
+  private async send(method: "GET" | "PUT" | "DELETE" | "HEAD", key: string, init: { headers?: Record<string, string>; body?: Buffer; stream?: boolean; signal?: AbortSignal } = {}): Promise<Response> {
+    // A big file gets longer: 500 KB a second is a slow line between two servers.
+    const patience = this.timeoutMs + (init.body?.length ?? 0) / 500;
     for (let attempt = 1; ; attempt++) {
+      const late = new AbortController();
+      const timer = setTimeout(() => late.abort(new DOMException("too slow", "TimeoutError")), patience).unref();
       try {
         const { url, headers } = await this.client.sign(this.address(key), { method, headers: init.headers });
         // Not the signed Request itself: Next's own fetch copies one as a stream, which loses the length S3 insists on.
-        const res = await fetch(url, { method, headers, body: init.body as BodyInit | undefined, cache: "no-store", signal: AbortSignal.timeout(this.timeoutMs) });
+        const res = await fetch(url, { method, headers, body: init.body as BodyInit | undefined, cache: "no-store", signal: init.signal ? AbortSignal.any([late.signal, init.signal]) : late.signal });
+        // Someone watches a video at their own speed, so then only the start of the answer has to be quick.
+        if (init.stream) clearTimeout(timer);
         if ((res.status < 500 && res.status !== 429) || attempt === TRIES) return res;
         await res.body?.cancel();
       } catch (err) {
+        if (init.signal?.aborted) throw err;
         const cause = ((err as Error).cause ?? err) as { code?: unknown; name?: string };
         // One that took this long and said nothing won't be quicker next time, and somebody is waiting.
         if (attempt === TRIES || cause.name === "TimeoutError") throw new Error(`the storage service isn't answering (${typeof cause.code === "string" ? cause.code : cause.name})`, { cause });
@@ -93,6 +100,20 @@ export class S3Storage implements BlobStorage {
     const res = await this.send("GET", key);
     if (res.ok) return Buffer.from(await res.arrayBuffer());
     const error = await this.failed(res, `couldn't read ${key}`);
+    if (error.status === 404 && error.code !== "NoSuchBucket") return null;
+    throw error;
+  }
+
+  async open(key: string, range: string | null, signal?: AbortSignal): Promise<OpenFile | "bad range" | null> {
+    // Only pass on what we'd understand ourselves.
+    const wanted = range && parseRange(range, Infinity) ? { Range: range } : undefined;
+    const res = await this.send("GET", key, { headers: wanted, stream: true, signal });
+    if (res.ok && res.body) {
+      const [, start, end, size] = res.headers.get("content-range")?.match(/^bytes (\d+)-(\d+)\/(\d+)$/) ?? [];
+      return { body: res.body, size: Number(size ?? res.headers.get("content-length")), part: size ? { start: Number(start), end: Number(end) } : null };
+    }
+    const error = await this.failed(res, `couldn't open ${key}`);
+    if (error.status === 416) return "bad range";
     if (error.status === 404 && error.code !== "NoSuchBucket") return null;
     throw error;
   }

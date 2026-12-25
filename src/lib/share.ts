@@ -62,7 +62,7 @@ export function postCard(post: PostView | null): Metadata {
   const { author, contentWarning, event, media } = post;
   // A content warning covers the photos too.
   const photo = contentWarning ? undefined : media[0];
-  const text = contentWarning ? `Content warning: ${contentWarning}` : post.body || photo?.alt || (media.length > 1 ? `${media.length} photos` : "A photo");
+  const text = contentWarning ? `Content warning: ${contentWarning}` : post.body || photo?.alt || (media.length > 1 ? `${media.length} photos` : media[0]?.video ? "A video" : "A photo");
   // Other sites keep a card for days, so it gives the date in full, never "tomorrow".
   const about = event && [event.cancelled ? "Cancelled" : "", eventWhen(event, null), event.place, post.body].filter(Boolean).join(" · ");
   return shareCard({

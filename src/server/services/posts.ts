@@ -6,6 +6,7 @@
  * have to compute anything expensive.
  */
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { tidyCaptions } from "@/lib/captions";
 import { uuidv7 } from "@/lib/ids";
 import { LIMITS, editWindowOpen } from "@/lib/limits";
 import { firstLink } from "@/lib/links";
@@ -32,6 +33,7 @@ import { mustConfirmEmail } from "./email-address";
 import { addEvent, changeEvent, eventRevision, parseEvent, sameEvent, tellGuests } from "./event-rows";
 import { notify, unnotify } from "./notify";
 import { isBlockedEitherWay } from "./relationships";
+import { claimVideo } from "./video-rows";
 
 export type NewPostInput = {
   body: string;
@@ -43,6 +45,8 @@ export type NewPostInput = {
   /** Make it an event in that club. The body is then what the event is about. */
   event?: EventInput | null;
   media?: Array<{ data: Buffer; alt: string }>;
+  /** One that has been converted already (services/videos.ts). Instead of photos, not beside them. */
+  video?: { uploadId: string; alt: string; captions?: unknown } | null;
 };
 
 type PostRow = typeof posts.$inferSelect;
@@ -121,8 +125,9 @@ export async function createPost(
 
   if (media.length > LIMITS.mediaPerPost) throw new AppError(`Up to ${LIMITS.mediaPerPost} photos per post.`);
   const event = input.event ? parseEvent(input.event, new Date()) : null;
-  if (!body && !media.length && !event) throw new AppError("Write something or add a photo.");
-  const alts = media.map((m) => {
+  if (input.video && media.length) throw new AppError("A post can have photos or a video, but not both.");
+  if (!body && !media.length && !input.video && !event) throw new AppError("Write something, or add a photo or a video.");
+  const alts = (input.video ? [input.video] : media).map((m) => {
     const alt = altTextSchema.safeParse(m.alt ?? "");
     if (!alt.success) throw new AppError(`Alt text is ${LIMITS.altTextChars} characters max.`);
     return alt.data;
@@ -177,7 +182,8 @@ export async function createPost(
         threadRootId: parent ? (parent.threadRootId ?? parent.id) : null,
         quoteOfId: quoted?.id ?? null,
         clubId,
-        mediaCount: stored.length,
+        mediaCount: input.video ? 1 : stored.length,
+        hasVideo: !!input.video,
         createdAt,
       });
       if (stored.length) {
@@ -194,6 +200,24 @@ export async function createPost(
             createdAt,
           })),
         );
+      }
+      if (input.video) {
+        const v = await claimVideo(tx, authorId, input.video.uploadId);
+        await tx.insert(postMedia).values({
+          postId,
+          position: 0,
+          storageKey: v.coverKey,
+          thumbKey: v.thumbKey,
+          width: v.width,
+          height: v.height,
+          color: v.color,
+          altText: alts[0],
+          videoKey: v.videoKey,
+          videoMs: v.videoMs,
+          hasSound: v.hasSound,
+          captions: tidyCaptions(input.video.captions, v.videoMs),
+          createdAt,
+        });
       }
       if (event && clubId) await addEvent(tx, { id: postId, clubId, authorId }, event);
       const mentionedIds = await indexText(tx, postId, authorId, body, createdAt);
@@ -252,7 +276,7 @@ export async function editPost(
   const contentWarning = parsedCw.data;
   if (!!event !== !!input.event) throw new AppError(event ? "That's an event. Change it as one." : "That isn't an event.");
   const details = event && input.event ? parseEvent(input.event, new Date(), event) : null;
-  if (!body && !event && post.mediaCount === 0) throw new AppError("A post needs some words or a photo.");
+  if (!body && !event && post.mediaCount === 0) throw new AppError("A post needs some words, a photo or a video.");
 
   return db.transaction(async (tx) => {
     // Lock the row and re-read it so concurrent edits each record the version they replaced.
@@ -311,19 +335,19 @@ export async function deletePost(viewerId: string, postId: string): Promise<void
     return;
   }
 
-  const files: string[] = [];
+  const files: Array<string | null> = [];
   await db.transaction(async (tx) => {
     // Tombstone: the row stays so replies keep their context, the content goes.
     // The `deleted_at IS NULL` guard makes concurrent deletes count once.
     const [tombstoned] = await tx
       .update(posts)
-      .set({ deletedAt: new Date(), body: "", contentWarning: null, mediaCount: 0, linkPreviewId: null })
+      .set({ deletedAt: new Date(), body: "", contentWarning: null, mediaCount: 0, hasVideo: false, linkPreviewId: null })
       .where(and(eq(posts.id, postId), isNull(posts.deletedAt)))
       .returning({ id: posts.id });
     if (!tombstoned) return;
 
     const media = await tx.delete(postMedia).where(eq(postMedia.postId, postId)).returning();
-    for (const m of media) files.push(m.storageKey, m.thumbKey);
+    for (const m of media) files.push(m.storageKey, m.thumbKey, m.videoKey);
     await eraseLater(tx, files);
     await clearTextIndex(tx, postId);
     await tx.delete(postRevisions).where(eq(postRevisions.postId, postId));

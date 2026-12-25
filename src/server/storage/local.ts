@@ -1,6 +1,8 @@
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { BlobStorage } from "./index";
+import { createReadStream } from "node:fs";
+import { Readable } from "node:stream";
+import { parseRange, type BlobStorage, type OpenFile } from "./index";
 
 export class LocalStorage implements BlobStorage {
   private readonly root: string;
@@ -37,6 +39,19 @@ export class LocalStorage implements BlobStorage {
       if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
       throw err;
     }
+  }
+
+  async open(key: string, range: string | null, signal?: AbortSignal): Promise<OpenFile | "bad range" | null> {
+    const file = this.resolve(key);
+    const found = await stat(file).catch((err: NodeJS.ErrnoException) => {
+      if (err.code === "ENOENT") return null;
+      throw err;
+    });
+    if (!found) return null;
+    const part = parseRange(range, found.size);
+    if (part === "bad range") return part;
+    const body = Readable.toWeb(createReadStream(/*turbopackIgnore: true*/ file, { ...part, signal })) as unknown as ReadableStream<Uint8Array>;
+    return { body, size: found.size, part };
   }
 
   async delete(key: string): Promise<void> {

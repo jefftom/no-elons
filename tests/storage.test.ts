@@ -60,6 +60,36 @@ describe.each(kinds)("keeping files in %s", (_name, open) => {
     await store.delete(KEY); // already gone is fine
   });
 
+  it("hands over a part of a big one, without keeping any of it", async () => {
+    const store = open();
+    const [key, film] = ["v/2026/12/0193-abc.mp4", Buffer.from(Array.from({ length: 300_000 }, (_, i) => (i * 7) % 251))];
+    expect(await store.open(key, null)).toBeNull();
+    await store.put(key, film, "video/mp4");
+    const read = async (range: string | null) => {
+      const found = await store.open(key, range);
+      if (!found || found === "bad range") return found;
+      return { size: found.size, part: found.part, right: Buffer.from(await new Response(found.body).arrayBuffer()).equals(found.part ? film.subarray(found.part.start, found.part.end + 1) : film) };
+    };
+    const last = film.length - 1;
+    expect(await read(null)).toEqual({ size: film.length, part: null, right: true });
+    expect(await read("bytes=0-1")).toEqual({ size: film.length, part: { start: 0, end: 1 }, right: true });
+    expect(await read("bytes=200000-")).toEqual({ size: film.length, part: { start: 200_000, end: last }, right: true });
+    expect(await read("bytes=200000-900000")).toEqual({ size: film.length, part: { start: 200_000, end: last }, right: true });
+    expect(await read("bytes=-500")).toEqual({ size: film.length, part: { start: last - 499, end: last }, right: true });
+    expect(await read("bytes=300000-")).toBe("bad range");
+    // Several parts at once, or nonsense: the whole file is a right answer too.
+    for (const odd of ["bytes=0-1,5-6", "bytes=-", "lines=1-2", "bytes=a-b"]) expect(await read(odd)).toEqual({ size: film.length, part: null, right: true });
+    // Someone who scrolls on doesn't leave it open.
+    const leaving = new AbortController();
+    const half = await store.open(key, null, leaving.signal);
+    if (!half || half === "bad range") return expect.fail("not there");
+    const reader = half.body.getReader();
+    await reader.read();
+    leaving.abort();
+    await expect((async () => { while (!(await reader.read()).done); })()).rejects.toThrow();
+    await store.delete(key);
+  });
+
   it("copes with many at once, and an empty one", async () => {
     const store = open();
     const keys = Array.from({ length: 30 }, (_, i) => `p/2026/12/many-${i}.webp`);

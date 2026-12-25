@@ -42,7 +42,7 @@ const HELP: Array<{ title: string; keys: Array<[string[], string]> }> = [
       [["r"], "Reply"],
       [["t"], "Repost or quote"],
       [["b"], "Bookmark"],
-      [["v"], "View photos"],
+      [["v"], "View photos, or play a video"],
     ],
   },
   {
@@ -137,7 +137,7 @@ export function Shortcuts() {
           press("[data-action=reply]");
           break;
         case "v":
-          press("[data-photo]");
+          press("[data-photo], [data-video]");
           break;
         case "t": {
           const button = press("[data-action=repost]");

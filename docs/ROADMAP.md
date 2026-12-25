@@ -69,8 +69,10 @@ Asked for on 2026-12-24: a more even mix of Twitter, Instagram, Facebook and Tik
 | Private clubs. The first thing here that not everyone can read, so every feed, search, link preview and export needs a check | Facebook | L | — |
 | "Today": a photo or a few words for 24 hours, with no view counts (✅ 2026-12-25) | Instagram | M | — |
 | Today for people you pick, and keeping your own when they go (a private archive, off unless you ask) | Instagram | M | An audience on each post would share the first part |
-| Durable storage (✅ the code, 2026-12-25) and the minimal worker (both listed below) | — | L | Hosting |
-| Short video, and Watch: full screen, swipe, newest first, and it ends | TikTok | L | Storage, worker |
+| Durable storage (✅ the code, 2026-12-25; listed below) | — | L | Hosting |
+| Short video: up to a minute, one per post, with captions (✅ 2026-12-25). It turned out not to need the worker ([ADR 10](adr/0010-videos-while-you-write.md)) | TikTok | L | Storage, once real people post them |
+| Watch: videos full screen, swipe, newest first, and it ends | TikTok | M | — |
+| Videos in Today | Instagram | S | — |
 
 ## Next (2-8 weeks)
 
