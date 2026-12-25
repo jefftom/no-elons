@@ -85,7 +85,7 @@ The MVP proves the product works: a chronological Home, the photo Grid, the Char
 | Support desk | A `/help` section, a signed-out `/contact` form, a recovery policy and a `staff_actions` audit log | M | Email |
 | rel=me verification | Protects arriving journalists from impersonation | S | Minimal outbound fetcher |
 | AI-training stance | A one-line Terms clause, robots rules for AI crawlers and a TDMRep header | S | Legal |
-| `dir=auto` on post text | Right-to-left posts currently align left. (✅ The other half of this row, timestamps in the reader's own time zone, shipped 2026-12-24) | S | — |
+| `dir=auto` on post text (✅) | Right-to-left posts, bios and the boxes you type them in now read from the right. ✅ Timestamps are in the reader's own time zone | S | — |
 
 ## Later (after traction)
 

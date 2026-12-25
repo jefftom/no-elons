@@ -18,7 +18,8 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
       <header className="sticky top-0 hidden h-dvh w-[88px] shrink-0 overflow-y-auto scroll-thin sm:block xl:w-[275px]">
         <SideNav viewer={viewer} unread={unread} openReports={openReports} />
       </header>
-      <main className="min-h-dvh w-full min-w-0 max-w-[620px] border-line pb-24 sm:border-x sm:pb-0">
+      {/* On phones the bottom padding lets the last row scroll clear of the tab bar and the "new post" button. */}
+      <main className="min-h-dvh w-full min-w-0 max-w-[620px] border-line pb-36 sm:border-x sm:pb-0">
         <MobileTopBar viewer={viewer} />
         {children}
       </main>

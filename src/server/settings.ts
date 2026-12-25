@@ -9,6 +9,9 @@ const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
 
 export const isLocalHost = (host: string) => LOCAL_HOSTS.has(host.toLowerCase());
 
+/** The site's address as people type it, without the https:// part. */
+export const siteHost = () => new URL(process.env.PUBLIC_URL ?? "http://localhost:3000").host;
+
 /** The seeded accounts' password. It's in the README, so everyone knows it. */
 export const DEMO_PASSWORD = "noelons-demo";
 

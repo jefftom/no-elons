@@ -32,7 +32,7 @@ export function UserRow({
           </div>
           {viewerId !== user.id ? <FollowButton userId={user.id} following={following} signedIn={!!viewerId} size="sm" /> : null}
         </div>
-        {showBio && user.bio ? <p className="mt-1 line-clamp-2 text-[14px] leading-snug">{user.bio}</p> : null}
+        {showBio && user.bio ? <p dir="auto" className="mt-1 line-clamp-2 text-[14px] leading-snug">{user.bio}</p> : null}
       </div>
     </div>
   );

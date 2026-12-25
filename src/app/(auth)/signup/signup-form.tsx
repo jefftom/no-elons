@@ -5,7 +5,7 @@ import { useActionState, useState } from "react";
 import { signupAction } from "@/app/actions/auth";
 import { FormMessage, SubmitButton } from "@/components/submit-button";
 
-export function SignupForm({ invite }: { invite?: string }) {
+export function SignupForm({ site, invite }: { site: string; invite?: string }) {
   const [state, action] = useActionState(signupAction, { ok: true });
   const [username, setUsername] = useState("");
   return (
@@ -38,7 +38,7 @@ export function SignupForm({ invite }: { invite?: string }) {
             className="input pl-8"
           />
         </div>
-        <p className="mt-1 text-xs text-muted">{username ? `noelons.com/@${username}` : "3–20 letters, numbers or underscores."}</p>
+        <p className="mt-1 text-xs text-muted">{username ? `${site}/@${username}` : "3–20 letters, numbers or underscores."}</p>
       </div>
       <div>
         <label htmlFor="email" className="label">

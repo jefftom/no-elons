@@ -27,7 +27,7 @@ export function ReportForm({ postId, userId }: { postId?: string; userId?: strin
         <label htmlFor="details" className="label">
           Anything else? <span className="font-normal text-muted">(optional)</span>
         </label>
-        <textarea id="details" name="details" rows={3} maxLength={1000} className="input resize-none" placeholder="Context helps moderators decide faster." />
+        <textarea dir="auto" id="details" name="details" rows={3} maxLength={1000} className="input resize-none" placeholder="Context helps moderators decide faster." />
       </div>
       <FormMessage state={state} />
       <div className="flex justify-end">

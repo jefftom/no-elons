@@ -4,6 +4,7 @@ import { cache } from "react";
 import { Avatar } from "@/components/avatar";
 import { getViewer } from "@/server/auth/viewer";
 import { getSignupMode, inviteFrom } from "@/server/services/signups";
+import { siteHost } from "@/server/settings";
 import { shareCard } from "@/lib/share";
 import { SignupForm } from "../../signup/signup-form";
 
@@ -64,7 +65,7 @@ export default async function JoinPage({ params }: Props) {
       </div>
       <h1 className="mt-5 font-display text-3xl font-black tracking-tight">Join NoElons</h1>
       <p className="mt-1 text-[15px] text-muted">You&apos;ll start out following @{inviter.username}, and they&apos;ll see that you joined. You can unfollow any time.</p>
-      <SignupForm invite={code} />
+      <SignupForm site={siteHost()} invite={code} />
     </>
   );
 }

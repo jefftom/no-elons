@@ -38,7 +38,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   reported by {r.reporter ? `@${r.reporter.username}` : "a deleted account"} · <RelativeTime date={r.createdAt} />
                 </span>
               </div>
-              {r.details ? <p className="mt-2 rounded-xl bg-surface-2 px-3 py-2 text-sm">“{r.details}”</p> : null}
+              {r.details ? <p dir="auto" className="mt-2 rounded-xl bg-surface-2 px-3 py-2 text-sm">“{r.details}”</p> : null}
               <div className="mt-3 flex items-center gap-2">
                 <Avatar user={r.subject} size={28} />
                 <Link href={`/admin/user/${r.subject.username}`} className="font-semibold hover:underline">
