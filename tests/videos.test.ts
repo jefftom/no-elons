@@ -78,7 +78,9 @@ describe("converting a video", () => {
 
   it("keeps the colours of an HDR video as bright as they were", async () => {
     // Grey that HLG calls normal white: it should come out light, not murky, and still grey.
-    const hdr = await ffmpeg("hdr.mov", ..."-f lavfi -i color=c=0xbfbfbf:s=320x240:r=30:d=1 -pix_fmt yuv420p10le -c:v libx265 -preset ultrafast -x265-params log-level=none -color_primaries bt2020 -color_trc arib-std-b67 -colorspace bt2020nc -tag:v hvc1".split(" "));
+    // Labelled on the picture itself. ffmpeg 8 doesn't take these as settings for the file.
+    const hlg = "format=yuv420p10le,setparams=range=tv:color_primaries=bt2020:color_trc=arib-std-b67:colorspace=bt2020nc";
+    const hdr = await ffmpeg("hdr.mov", ..."-f lavfi -i color=c=0xbfbfbf:s=320x240:r=30:d=1".split(" "), "-vf", hlg, ..."-c:v libx265 -preset ultrafast -x265-params log-level=none -tag:v hvc1".split(" "));
     expect((await look(hdr)).video.color_transfer).toBe("arib-std-b67");
     const made = await make(hdr);
     expect((await look(made.file)).video).toMatchObject({ codec_name: "h264", pix_fmt: "yuv420p", color_transfer: "bt709", color_primaries: "bt709" });
